@@ -237,6 +237,50 @@ check('Watch: search, import a show with episodes, tick, reflect', () => {
   assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Told you!' }).data.comments.length, 1);
 });
 
+check('countdowns: both add, a bad date is refused', () => {
+  const d = post({ action: 'upsert', token: faris, table: 'Dates', row: { id: 'dateTrip01', title: 'Trip to Dahab', date: '2027-03-01', emoji: '🏖️', repeatsYearly: false, kind: 'weird' } });
+  assert.ok(d.ok, JSON.stringify(d));
+  assert.strictEqual(d.data.kind, 'countdown');
+  assert.strictEqual(post({ action: 'upsert', token: her, table: 'Dates', row: { title: 'x', date: 'soon' } }).error, 'bad_input');
+  assert.ok(post({ action: 'upsert', token: her, table: 'Dates', row: { id: 'dateTrip01', title: 'Trip to Dahab!', date: '2027-03-01' } }).ok);
+});
+
+check('letters: a sealed letter never reaches her before it unlocks', () => {
+  const secret = 'the secret words';
+  const future = post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterFut1', title: 'Open when you pass', unlockType: 'date', unlockDate: '2099-01-01', body: secret } });
+  assert.ok(future.ok, JSON.stringify(future));
+  assert.strictEqual(future.data.body, secret); // the writer sees his own letter
+  post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterAny1', title: 'Open when stressed', unlockType: 'anytime', body: 'breathe ' + secret } });
+  post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterOld1', title: 'Open on our day', unlockType: 'date', unlockDate: '2020-01-01', body: 'happy day' } });
+  const raw = JSON.stringify(post({ action: 'sync', token: her, since: '' }).data);
+  assert.ok(!raw.includes('secret') && !raw.includes('happy day'), 'no letter text before opening');
+  const herSync = post({ action: 'sync', token: her, since: '' }).data.rows.Letters;
+  assert.strictEqual(herSync.length, 3);
+  // Too early: refused, and still no text.
+  const early = post({ action: 'openLetter', token: her, id: 'letterFut1' });
+  assert.strictEqual(early.error, 'locked');
+  assert.ok(!JSON.stringify(early).includes(secret));
+  // She can't edit or delete his letter, and he can't open his own.
+  assert.strictEqual(post({ action: 'upsert', token: her, table: 'Letters', row: { id: 'letterFut1', unlockDate: '2020-01-01' } }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'remove', token: her, table: 'Letters', id: 'letterFut1' }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'openLetter', token: faris, id: 'letterAny1' }).error, 'forbidden');
+  // Anytime and past-date letters open, and he sees when.
+  const opened = post({ action: 'openLetter', token: her, id: 'letterAny1' });
+  assert.ok(opened.ok && opened.data.body === 'breathe ' + secret && opened.data.openedAt);
+  assert.strictEqual(post({ action: 'openLetter', token: her, id: 'letterOld1' }).data.body, 'happy day');
+  const hisView = post({ action: 'sync', token: faris, since: '' }).data.rows.Letters;
+  assert.ok(hisView.find((l) => l.id === 'letterAny1').openedAt);
+  assert.ok(!hisView.find((l) => l.id === 'letterFut1').openedAt);
+  // Opened letters keep their text for her; the future one still has none.
+  const after = post({ action: 'sync', token: her, since: '' }).data.rows.Letters;
+  assert.strictEqual(after.find((l) => l.id === 'letterAny1').body, 'breathe ' + secret);
+  assert.strictEqual(after.find((l) => l.id === 'letterFut1').body, '');
+  // An opened letter can't be rewritten.
+  assert.strictEqual(post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterAny1', body: 'changed' } }).error, 'forbidden');
+  // She writes one for him too.
+  assert.ok(post({ action: 'upsert', token: her, table: 'Letters', row: { title: 'Open when you miss me', unlockType: 'anytime', body: 'hi' } }).ok);
+});
+
 check('no sessions, notes or reflections for a book or show the server does not have', () => {
   assert.strictEqual(post({ action: 'upsert', token: her, table: 'ReadingSessions', row: { bookId: 'ghost12345', date: '2026-12-12', minutes: 5 } }).error, 'not_found');
   assert.strictEqual(post({ action: 'upsert', token: her, table: 'BookNotes', row: { bookId: 'ghost12345', kind: 'note', text: 'x' } }).error, 'not_found');

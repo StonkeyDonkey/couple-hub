@@ -24,6 +24,10 @@ export type Mood = Base & { user: User; date: string; mood: MoodName; note: stri
 
 export type DateRow = Base & { title: string; date: string; emoji: string; repeatsYearly: boolean; kind: string }
 
+export type DateKind = 'anniversary' | 'countdown' | 'birthday'
+/** Open-when letter. For the reader, body is '' until the letter has been opened. */
+export type Letter = Base & { author: User; title: string; unlockType: 'date' | 'anytime'; unlockDate: string; body: string; openedAt: string }
+
 export type Priority = 'low' | 'normal' | 'high'
 
 export type Todo = Base & { text: string; list: string; due: string; priority: Priority; done: boolean; doneAt: string }
@@ -58,7 +62,7 @@ export type Reflection = Base & {
 }
 
 export type Tables = {
-  Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo
+  Notes: Note; Moods: Mood; Dates: DateRow; Letters: Letter; Todos: Todo
   Categories: Category; Budgets: Budget; Income: Income; Transactions: Transaction
   Rules: Rule; BalanceChecks: BalanceCheck; Unparsed: Unparsed
   Books: Book; ReadingSessions: ReadingSession; BookNotes: BookNote; Shows: Show; Episodes: Episode; Reflections: Reflection

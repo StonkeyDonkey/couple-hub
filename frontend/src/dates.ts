@@ -70,3 +70,40 @@ export function monthLabel(ym: string): string {
   const [y, m] = ym.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
+
+function isLeap(y: number) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 }
+
+/**
+ * The next day a countdown falls on, today included. A yearly one moves to this year or next
+ * (29 Feb becomes 28 Feb in other years). A one-off date in the past gives ''.
+ */
+export function nextOccurrence(date: string, repeatsYearly: boolean, today = todayCairo()): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ''
+  if (!repeatsYearly) return date >= today ? date : ''
+  const md = date.slice(5)
+  const onYear = (y: number) => `${y}-${md === '02-29' && !isLeap(y) ? '02-28' : md}`
+  const y = Number(today.slice(0, 4))
+  return onYear(y) >= today ? onYear(y) : onYear(y + 1)
+}
+
+/** Whole days from today to a date (0 = today). */
+export function daysUntil(ymd: string, today = todayCairo()): number {
+  return toUtcDay(ymd) - toUtcDay(today)
+}
+
+/** How many years a yearly date marks on its next occurrence (e.g. 3rd anniversary). */
+export function yearsOn(date: string, next: string): number {
+  return Number(next.slice(0, 4)) - Number(date.slice(0, 4))
+}
+
+export type Countdown<T> = { item: T; next: string; days: number }
+
+/** Upcoming countdowns, soonest first; past one-off dates are left out. */
+export function upcoming<T extends { date: string; repeatsYearly: boolean; deleted?: boolean }>(rows: T[], today = todayCairo()): Countdown<T>[] {
+  return rows
+    .filter((r) => !r.deleted)
+    .map((item) => ({ item, next: nextOccurrence(item.date, item.repeatsYearly, today) }))
+    .filter((c) => c.next)
+    .map((c) => ({ ...c, days: daysUntil(c.next, today) }))
+    .sort((a, b) => a.days - b.days)
+}

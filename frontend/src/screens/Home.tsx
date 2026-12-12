@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import { t } from '../strings'
-import { anniversaryYears, daysTogether, isMilestone, todayCairo } from '../dates'
+import { anniversaryYears, daysTogether, isMilestone, timeAgo, todayCairo, upcoming } from '../dates'
+import { CountdownCard } from '../components/us/Countdowns'
+import { canOpen } from '../components/us/Letters'
+import type { UsSection } from './Us'
 import { nameOf, partnerOf, useTodayMood } from '../people'
 import Avatar from '../components/Avatar'
 import MoodPicker from '../components/MoodPicker'
@@ -12,7 +15,7 @@ import { alerts, formatEGP } from '../money'
 import NowCard from '../components/NowCard'
 
 export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
-  onOpenCalendar: () => void; onOpenUs: () => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
+  onOpenCalendar: () => void; onOpenUs: (section?: UsSection) => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
 }) {
   const { session, data, names, startDate, save } = useStore()
   const me = session.user
@@ -32,6 +35,14 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
 
   const { summary } = useMoney(today.slice(0, 7))
   const budgetAlerts = alerts(summary)
+
+  const nextDate = upcoming(Object.values(data.Dates), today)[0]
+  const letters = Object.values(data.Letters).filter((l) => !l.deleted)
+  const readyForMe = letters.filter((l) => l.author === partner && canOpen(l, today)).length
+  const sealedForMe = letters.filter((l) => l.author === partner && !l.openedAt && !canOpen(l, today)).length
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString()
+  const justOpened = letters.filter((l) => l.author === me && l.openedAt && l.openedAt > weekAgo)
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0]
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches
 
@@ -100,11 +111,26 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
         </section>
       )}
 
+      {nextDate && (
+        <>
+          <h2 className="section-title">{t.dates.next}</h2>
+          <CountdownCard c={nextDate} onOpen={() => onOpenUs('dates')} />
+        </>
+      )}
+
+      {(readyForMe > 0 || sealedForMe > 0 || justOpened) && (
+        <section className="card home-letters" onClick={() => onOpenUs('letters')}>
+          {readyForMe > 0 && <div className="item-title">{t.letters.homeReady(readyForMe)}</div>}
+          {sealedForMe > 0 && <div className="muted small">{t.letters.homeSealed(sealedForMe)}</div>}
+          {justOpened && <div className="small">{t.letters.homeOpened(nameOf(partner, names), justOpened.title, timeAgo(justOpened.openedAt))}</div>}
+        </section>
+      )}
+
       <NowCard onOpenRead={onOpenRead} onOpenWatch={onOpenWatch} />
 
       <h2 className="section-title">{t.home.newestFrom(nameOf(partner, names))}</h2>
       {newestFromPartner
-        ? <div onClick={onOpenUs}><NoteCard note={newestFromPartner} compact /></div>
+        ? <div onClick={() => onOpenUs()}><NoteCard note={newestFromPartner} compact /></div>
         : <p className="muted">{t.home.nothingYet(nameOf(partner, names))}</p>}
 
       <button className="secondary-button wide" onClick={onOpenCalendar}>📅 {t.home.moodCalendar}</button>

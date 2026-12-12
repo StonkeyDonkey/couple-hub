@@ -1,4 +1,5 @@
 import { API_URL } from './config'
+import type { Letter } from './types'
 
 export type User = 'faris' | 'her'
 
@@ -83,6 +84,7 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
+    openLetter: (id: string) => call<Letter>('openLetter', { id }, token),
     importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }
 }

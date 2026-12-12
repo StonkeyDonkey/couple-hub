@@ -439,4 +439,19 @@ check('dates that Sheets turned into date-times are read back as days', () => {
   assert.strictEqual(core.buildUpsert('her', 'Books', Object.assign({ deleted: false }, row), { currentPage: 30 }).currentPage, 30);
 });
 
+check('letters: hidden text, unlock dates', () => {
+  const l = { id: 'l1', author: 'faris', title: 't', unlockType: 'date', unlockDate: '2026-12-20', body: 'secret', openedAt: '', deleted: false };
+  assert.strictEqual(core.letterForUser(l, 'her').body, '');
+  assert.strictEqual(core.letterForUser(l, 'faris').body, 'secret');
+  assert.throws(() => core.planOpenLetter(l, 'her', '2026-12-19', 'now'), /locked/);
+  assert.strictEqual(core.planOpenLetter(l, 'her', '2026-12-20', 'now').openedAt, 'now');
+  assert.throws(() => core.planOpenLetter(l, 'faris', '2026-12-20', 'now'), /forbidden/);
+  assert.throws(() => core.planOpenLetter({ ...l, unlockDate: '' }, 'her', '2026-12-20', 'now'), /locked/);
+  assert.throws(() => core.buildUpsert('her', 'Letters', null, { title: 't', unlockType: 'date', unlockDate: 'x', body: 'b' }), /bad_input/);
+  const any = core.buildUpsert('her', 'Letters', null, { title: 't', unlockType: 'anytime', unlockDate: '2026-01-01', body: 'b', openedAt: 'hack' });
+  assert.strictEqual(any.unlockDate, '');
+  assert.strictEqual(any.openedAt, '');
+  assert.strictEqual(any.author, 'her');
+});
+
 console.log('\n' + passed + ' checks passed');

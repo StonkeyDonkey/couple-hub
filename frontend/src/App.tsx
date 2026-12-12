@@ -4,7 +4,7 @@ import { idbClear } from './db'
 import { StoreProvider, useStore } from './store'
 import Login from './screens/Login'
 import Home from './screens/Home'
-import Us from './screens/Us'
+import Us, { type UsSection } from './screens/Us'
 import MoodCalendar from './screens/MoodCalendar'
 import Todos from './screens/Todos'
 import Money from './screens/Money'
@@ -50,6 +50,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   const { session, toast } = useStore()
   const [tab, setTab] = useState<Tab>('home')
   const [calendar, setCalendar] = useState(false)
+  const [usSection, setUsSection] = useState<UsSection>('board')
 
   function changeTab(next: Tab) {
     setCalendar(false)
@@ -59,8 +60,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
 
   let screen
   if (tab === 'home' && calendar) screen = <MoodCalendar onBack={() => setCalendar(false)} />
-  else if (tab === 'home') screen = <Home onOpenCalendar={() => { setCalendar(true); window.scrollTo(0, 0) }} onOpenUs={() => changeTab('us')} onOpenMoney={() => changeTab('money')} onOpenRead={() => changeTab('read')} onOpenWatch={() => changeTab('watch')} onLogout={onLogout} />
-  else if (tab === 'us') screen = <Us />
+  else if (tab === 'home') screen = <Home onOpenCalendar={() => { setCalendar(true); window.scrollTo(0, 0) }} onOpenUs={(s: UsSection = 'board') => { setUsSection(s); changeTab('us') }} onOpenMoney={() => changeTab('money')} onOpenRead={() => changeTab('read')} onOpenWatch={() => changeTab('watch')} onLogout={onLogout} />
+  else if (tab === 'us') screen = <Us section={usSection} onSection={setUsSection} />
   else if (tab === 'money') screen = <Money />
   else if (tab === 'read') screen = <Read />
   else if (tab === 'watch') screen = <Watch />

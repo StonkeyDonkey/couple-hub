@@ -11,7 +11,7 @@ type Data = { [K in TableName]: Record<string, Tables[K]> }
 type Saved = { since: string; data: Data; startDate: string; names: Names | null }
 
 const EMPTY: Data = {
-  Notes: {}, Moods: {}, Dates: {}, Todos: {}, Categories: {}, Budgets: {}, Income: {}, Transactions: {},
+  Notes: {}, Moods: {}, Dates: {}, Letters: {}, Todos: {}, Categories: {}, Budgets: {}, Income: {}, Transactions: {},
   Rules: {}, BalanceChecks: {}, Unparsed: {},
   Books: {}, ReadingSessions: {}, BookNotes: {}, Shows: {}, Episodes: {}, Reflections: {},
 }
@@ -31,6 +31,7 @@ type Store = {
   react: (table: TableName, id: string, emoji: string) => Promise<void>
   comment: (table: TableName, id: string, text: string) => Promise<void>
   showToast: (msg: string) => void
+  openLetter: (id: string) => Promise<boolean>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -240,6 +241,20 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
     await optimistic(table, id, { ...existing, [field]: [...(existing[field] || []), c] }, () => api.comment(table, id, text))
   }, [api, optimistic, session.user])
 
-  const value: Store = { session, data, names, startDate, loaded, toast, api, syncNow, save, remove, react, comment, showToast }
+  // The letter's text only comes from the server when it opens, so this waits for it.
+  const openLetter = useCallback(async (id: string) => {
+    try {
+      const row = await api.openLetter(id)
+      putRows('Letters', [row])
+      remember('Letters', row)
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'locked') showToast(t.letters.stillSealed)
+      else handleError(e)
+      return false
+    }
+  }, [api, putRows, handleError, showToast]) // remember only touches a ref
+
+  const value: Store = { session, data, names, startDate, loaded, toast, api, syncNow, save, remove, react, comment, showToast, openLetter }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

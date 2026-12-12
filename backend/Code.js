@@ -58,6 +58,7 @@ function route_(req) {
     case 'searchBooks': return searchBooks_(req.q);
     case 'searchShows': return searchShows_(req.q);
     case 'importShow': return importShow_(user, req.tvmazeId);
+    case 'openLetter': return openLetter_(user, req.id);
     default: throw apiError_('unknown_action');
   }
 }
@@ -69,7 +70,10 @@ function sync_(user, req) {
   var now = nowIso_(); // taken before reading, so nothing written meanwhile is missed next time
   var rows = {};
   SYNC_TABLES.forEach(function (t) {
-    if (canRead(user, t)) rows[t] = changedSince(readRows_(t), req.since).map(stripRowIndex_);
+    if (!canRead(user, t)) return;
+    rows[t] = changedSince(readRows_(t), req.since).map(stripRowIndex_);
+    // Sealed letters travel without their text (SPEC §4.4).
+    if (t === 'Letters') rows[t] = rows[t].map(function (l) { return letterForUser(l, user); });
   });
   var cfg = getConfig_();
   return {
@@ -109,6 +113,16 @@ function remove_(user, table, id) {
       });
     }
     return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+function openLetter_(user, id) {
+  return withLock_(function () {
+    var existing = findById_(readRows_('Letters', true), id);
+    var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+    var row = planOpenLetter(existing, user, today, nowIso_());
+    // The writer's notification comes with ntfy in phase 7.
+    return stripRowIndex_(row === existing ? existing : saveRow_('Letters', row, existing));
   });
 }
 

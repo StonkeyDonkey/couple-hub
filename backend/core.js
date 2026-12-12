@@ -402,7 +402,7 @@ function parseJson(v, fallback) {
 
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
-var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
+var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Letters', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
   'Rules', 'BalanceChecks', 'Unparsed', 'Books', 'ReadingSessions', 'BookNotes', 'Shows', 'Episodes', 'Reflections'];
 
 function changedSince(rows, since) {
@@ -412,6 +412,26 @@ function changedSince(rows, since) {
   return rows.filter(function (r) { return (Date.parse(r.updatedAt) || 0) >= t; });
 }
 
+// ---------- open-when letters ----------
+/**
+ * What a person may see of a letter. The writer sees everything. The reader gets the body
+ * only once the letter has been opened (openLetter), so a sealed letter's text never
+ * reaches the reader's phone early.
+ */
+function letterForUser(letter, user) {
+  if (letter.author === user || letter.openedAt) return letter;
+  return Object.assign({}, letter, { body: '' });
+}
+
+/** The letter row after the reader opens it. Throws 'locked' before its unlock date. */
+function planOpenLetter(letter, user, today, nowIso) {
+  if (!letter || letter.deleted) throw apiErr('not_found');
+  if (letter.author === user) throw apiErr('forbidden');
+  if (letter.openedAt) return letter;
+  if (letter.unlockType === 'date' && !(isDate(letter.unlockDate) && today >= letter.unlockDate)) throw apiErr('locked');
+  return Object.assign({}, letter, { openedAt: nowIso });
+}
+
 // ---------- writes ----------
 // Fields a client may set per table. id/createdAt/updatedAt/deleted and the
 // owner field are always set by the server.
@@ -419,6 +439,8 @@ var WRITABLE = {
   Notes: ['type', 'text', 'sticker', 'photoId', 'memoryDate', 'pinned'],
   Moods: ['date', 'mood', 'note'],
   Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind'],
+  // openedAt is set only by openLetter.
+  Letters: ['title', 'unlockType', 'unlockDate', 'body'],
   Todos: ['text', 'list', 'due', 'priority', 'done', 'doneAt'],
   Categories: ['name', 'emoji', 'color', 'sortOrder', 'archived'],
   Budgets: ['month', 'categoryId', 'limit'],
@@ -440,6 +462,8 @@ var PARENT_OF = {
   BookNotes: { table: 'Books', field: 'bookId' },
   Reflections: { table: 'Shows', field: 'showId' }
 };
+var DATE_KINDS = ['anniversary', 'countdown', 'birthday'];
+var UNLOCK_TYPES = ['date', 'anytime'];
 var SHOW_STATUSES = ['watching', 'paused', 'finished', 'dropped'];
 var REFLECTION_SCOPES = ['episode', 'season', 'show'];
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
@@ -500,6 +524,9 @@ function buildUpsert(user, table, existing, input) {
   }
   if (table === 'Categories' && !existing) row.system = false;
   if (table === 'Episodes' && !existing) throw apiErr('bad_input');
+  // A letter that has been opened was read as it was: no more edits.
+  if (table === 'Letters' && existing && existing.openedAt) throw apiErr('forbidden');
+  if (table === 'Letters' && !existing) row.openedAt = '';
   validateRow(table, row);
   return row;
 }
@@ -680,7 +707,18 @@ function validateRow(table, row) {
     row.categoryId = String(row.categoryId || '');
   }
   if (table === 'Dates') {
-    if (!String(row.title || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');
+    row.title = String(row.title || '').trim().slice(0, 80);
+    if (!row.title || !isDate(row.date)) throw apiErr('bad_input');
+    row.emoji = String(row.emoji || '').slice(0, 8);
+    row.repeatsYearly = row.repeatsYearly === true || row.repeatsYearly === 'true';
+    if (DATE_KINDS.indexOf(row.kind) < 0) row.kind = 'countdown';
+  }
+  if (table === 'Letters') {
+    row.title = String(row.title || '').trim().slice(0, 120);
+    row.body = String(row.body || '').slice(0, 20000);
+    if (!row.title || !row.body.trim() || UNLOCK_TYPES.indexOf(row.unlockType) < 0) throw apiErr('bad_input');
+    if (row.unlockType === 'date' && !isDate(row.unlockDate)) throw apiErr('bad_input');
+    if (row.unlockType === 'anytime') row.unlockDate = '';
   }
 }
 
@@ -731,6 +769,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }

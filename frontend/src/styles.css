@@ -466,3 +466,28 @@ button.star { font-size: 1.9rem; min-width: var(--tap); min-height: var(--tap); 
 .now-open { display: flex; flex-direction: column; gap: 4px; text-align: start; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
 .now-title { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .now-card .next-ep { margin-top: 6px; align-self: flex-start; }
+
+/* ---------- countdowns and letters ---------- */
+.item-title { display: block; font-weight: 800; font-size: 16px; }
+.countdown-list, .letter-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.countdown, .letter {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px;
+  background: var(--cream); border: none; border-radius: 20px; box-shadow: 0 4px 14px rgba(90, 24, 56, 0.08);
+  text-align: start; color: inherit; font: inherit;
+}
+.countdown-emoji, .letter-icon { font-size: 30px; flex: none; }
+.countdown-days { font-weight: 800; color: var(--rose-dark); white-space: nowrap; }
+.countdown.today { background: var(--pink); }
+.countdown-list.past .countdown { opacity: .6; box-shadow: none; }
+.letter.ready { background: var(--blush); outline: 2px solid var(--pink); }
+.letter.sealed { opacity: .75; }
+.emoji-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.emoji-pick { width: 44px; height: 44px; font-size: 22px; border-radius: 12px; background: none; border: 2px solid transparent; }
+.emoji-pick.active { border-color: var(--rose); background: var(--blush); }
+.envelope { font-size: 72px; text-align: center; margin: 10px 0; animation: wiggle 1.6s ease-in-out infinite; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+.letter-paper { background: #fffaf3; border-radius: 16px; padding: 18px; margin-top: 10px; box-shadow: inset 0 0 0 1px var(--pink); }
+.letter-body { white-space: pre-wrap; line-height: 1.6; font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.letter-sign { text-align: end; font-weight: 800; color: var(--rose-dark); margin: 16px 0 0; }
+.letter-input { min-height: 180px; }
+.home-letters { display: flex; flex-direction: column; gap: 4px; }
