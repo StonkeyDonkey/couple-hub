@@ -51,6 +51,9 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   const since = useRef('')
   const dataRef = useRef<Data>(EMPTY)
   const syncing = useRef(false)
+  const fullDone = useRef(false)
+  // Rows with a change on its way to the server ("Books:abc" -> how many changes so far).
+  const latest = useRef(new Map<string, number>())
 
   const persist = useCallback((next: Data, extra?: Partial<Saved>) => {
     dataRef.current = next
@@ -59,6 +62,11 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
       since: since.current, startDate: old?.startDate || '', names: old?.names || null, ...extra, data: next,
     }))
   }, [])
+
+  // The last copy of each row the server confirmed ("Books:abc" -> row, or null when deleted).
+  // When a change fails, the row goes back to this, never to an unsaved version on the phone.
+  const serverCopy = useRef(new Map<string, Base | null>())
+  const remember = (table: TableName, r: Base) => serverCopy.current.set(table + ':' + r.id, r.deleted ? null : r)
 
   const putRows = useCallback((table: TableName, rows: Base[]) => {
     const cur = dataRef.current
@@ -86,16 +94,26 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
     if (syncing.current) return
     syncing.current = true
     try {
-      const res = await api.sync(since.current)
+      // The first sync after opening the app asks for everything and replaces the phone's copy,
+      // so anything the server doesn't have (a change that never got saved) disappears.
+      const full = !fullDone.current
+      const res = await api.sync(full ? '' : since.current)
       const next = { ...dataRef.current }
       for (const table of Object.keys(res.rows) as TableName[]) {
-        const tableRows = { ...next[table] } as Record<string, Base>
+        const tableRows = full ? {} as Record<string, Base> : { ...next[table] } as Record<string, Base>
+        if (full) {
+          // Keep rows with a change still on its way to the server.
+          for (const [id, r] of Object.entries(next[table] as Record<string, Base>)) if (latest.current.has(table + ':' + id)) tableRows[id] = r
+        }
         for (const r of res.rows[table] as unknown as Base[]) {
+          remember(table, r)
+          if (latest.current.has(table + ':' + r.id)) continue // a newer change is on its way
           if (r.deleted) delete tableRows[r.id]
           else tableRows[r.id] = r
         }
         ;(next as Record<string, unknown>)[table] = tableRows
       }
+      fullDone.current = true
       since.current = res.now
       setNames(res.config.names)
       setStartDate(res.config.startDate)
@@ -135,24 +153,37 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   // Changes to the same row go to the server one after another, in the order she made them.
   // Otherwise a quick delete (or untick) right after adding can reach the server before the add.
   const inOrder = useMemo(() => createQueue(), [])
-  const latest = useRef(new Map<string, number>())
 
-  const optimistic = useCallback(async <T extends Base>(table: TableName, id: string, local: T | null, request: () => Promise<T>) => {
-    const before = dataRef.current[table][id] as Base | undefined
+  const optimistic = useCallback(async <T extends Base>(table: TableName, id: string, local: T | null, request: () => Promise<T>, opts: { missingIsDone?: boolean } = {}) => {
     const key = table + ':' + id
     const mine = (latest.current.get(key) || 0) + 1
     latest.current.set(key, mine)
     if (local) putRows(table, [local])
+    const settle = () => { if (latest.current.get(key) === mine) latest.current.delete(key) }
     try {
       const saved = await inOrder(key, request)
+      remember(table, saved)
       // A newer change to this row is still on its way: keep showing that one.
       if (latest.current.get(key) === mine) putRows(table, [saved])
+      settle()
       return saved
     } catch (e) {
-      const cur = { ...dataRef.current[table] } as Record<string, Base>
-      if (before) cur[id] = before
-      else delete cur[id]
-      persist({ ...dataRef.current, [table]: cur } as Data)
+      const newest = latest.current.get(key) === mine
+      settle()
+      if (opts.missingIsDone && e instanceof ApiError && e.code === 'not_found') {
+        // Deleting something the server never had: it's gone either way.
+        serverCopy.current.set(key, null)
+        if (newest) putRows(table, [{ ...(local as Base), id, deleted: true }])
+        return null
+      }
+      if (newest) {
+        // Back to what the server really has (or remove it, if the server never had it).
+        const cur = { ...dataRef.current[table] } as Record<string, Base>
+        const known = serverCopy.current.get(key)
+        if (known) cur[id] = known
+        else delete cur[id]
+        persist({ ...dataRef.current, [table]: cur } as Data)
+      }
       handleError(e)
       return null
     }
@@ -185,7 +216,7 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   const remove = useCallback(async (table: TableName, id: string) => {
     const existing = dataRef.current[table][id]
     if (!existing) return
-    await optimistic(table, id, { ...existing, deleted: true }, () => api.remove(table, id))
+    await optimistic(table, id, { ...existing, deleted: true }, () => api.remove(table, id), { missingIsDone: true })
   }, [api, optimistic])
 
   const react = useCallback(async (table: TableName, id: string, emoji: string) => {
