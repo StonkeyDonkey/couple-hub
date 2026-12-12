@@ -393,7 +393,7 @@ function parseJson(v, fallback) {
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
 var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
-  'Rules', 'BalanceChecks', 'Unparsed'];
+  'Rules', 'BalanceChecks', 'Unparsed', 'Books', 'ReadingSessions', 'BookNotes', 'Shows', 'Episodes', 'Reflections'];
 
 function changedSince(rows, since) {
   if (!since) return rows.filter(function (r) { return !r.deleted; });
@@ -414,8 +414,19 @@ var WRITABLE = {
   Budgets: ['month', 'categoryId', 'limit'],
   Income: ['month', 'amount', 'source', 'note'],
   // source/kind/direction are set by the server for manual entries (bank SMS comes in phase 4)
-  Transactions: ['amount', 'date', 'time', 'merchant', 'categoryId', 'note']
+  Transactions: ['amount', 'date', 'time', 'merchant', 'categoryId', 'note'],
+  Books: ['title', 'author', 'coverUrl', 'totalPages', 'currentPage', 'shelf', 'startedAt', 'finishedAt', 'rating', 'reflection'],
+  ReadingSessions: ['bookId', 'date', 'minutes', 'fromPage', 'toPage', 'note'],
+  BookNotes: ['bookId', 'page', 'kind', 'text'],
+  // tvmazeId is set only by importShow; a show added by hand has none.
+  Shows: ['title', 'posterUrl', 'status', 'rating'],
+  // Episodes come from importShow; the app only ticks them.
+  Episodes: ['watchedAt'],
+  Reflections: ['showId', 'scope', 'season', 'number', 'text', 'rating', 'emoji']
 };
+var SHELVES = ['reading', 'want', 'finished'];
+var SHOW_STATUSES = ['watching', 'paused', 'finished', 'dropped'];
+var REFLECTION_SCOPES = ['episode', 'season', 'show'];
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
 var MOODS = ['happy', 'loved', 'excited', 'tired', 'stressed', 'sad', 'sick'];
 var REACTIONS = ['❤️', '🥹', '😂', '🥰'];
@@ -473,11 +484,136 @@ function buildUpsert(user, table, existing, input) {
     row.direction = 'out';
   }
   if (table === 'Categories' && !existing) row.system = false;
+  if (table === 'Episodes' && !existing) throw apiErr('bad_input');
   validateRow(table, row);
   return row;
 }
 
+function isDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')); }
+/** Whole number in [min, max], or null when empty. */
+function toInt(v, min, max) {
+  if (v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  if (!isFinite(n) || Math.floor(n) !== n || n < min || n > max) throw apiErr('bad_input');
+  return n;
+}
+function toRating(v) { return toInt(v, 1, 5); }
+function httpsUrl(v) {
+  v = String(v || '');
+  if (!v) return '';
+  if (!/^https:\/\/[^\s"'<>]+$/.test(v) || v.length > 500) throw apiErr('bad_input');
+  return v;
+}
+
+function validateReadWatch(table, row) {
+  if (table === 'Books') {
+    row.title = String(row.title || '').trim().slice(0, 200);
+    if (!row.title) throw apiErr('bad_input');
+    row.author = String(row.author || '').trim().slice(0, 200);
+    row.coverUrl = httpsUrl(row.coverUrl);
+    row.totalPages = toInt(row.totalPages, 1, 20000);
+    row.currentPage = toInt(row.currentPage, 0, 20000) || 0;
+    if (row.totalPages && row.currentPage > row.totalPages) row.currentPage = row.totalPages;
+    if (SHELVES.indexOf(row.shelf) < 0) throw apiErr('bad_input');
+    if (row.startedAt && !isDate(row.startedAt)) throw apiErr('bad_input');
+    if (row.finishedAt && !isDate(row.finishedAt)) throw apiErr('bad_input');
+    row.rating = toRating(row.rating);
+    row.reflection = String(row.reflection || '').slice(0, 5000);
+  } else if (table === 'ReadingSessions') {
+    if (!row.bookId || !isDate(row.date)) throw apiErr('bad_input');
+    row.minutes = toInt(row.minutes, 0, 24 * 60) || 0;
+    row.fromPage = toInt(row.fromPage, 0, 20000);
+    row.toPage = toInt(row.toPage, 0, 20000);
+    if (row.fromPage !== null && row.toPage !== null && row.toPage < row.fromPage) throw apiErr('bad_input');
+    if (!row.minutes && row.toPage === null) throw apiErr('bad_input');
+    row.note = String(row.note || '').slice(0, 1000);
+  } else if (table === 'BookNotes') {
+    if (!row.bookId || (row.kind !== 'quote' && row.kind !== 'note')) throw apiErr('bad_input');
+    row.page = toInt(row.page, 0, 20000);
+    row.text = String(row.text || '').trim().slice(0, 3000);
+    if (!row.text) throw apiErr('bad_input');
+  } else if (table === 'Shows') {
+    row.title = String(row.title || '').trim().slice(0, 200);
+    if (!row.title) throw apiErr('bad_input');
+    row.posterUrl = httpsUrl(row.posterUrl);
+    if (SHOW_STATUSES.indexOf(row.status) < 0) throw apiErr('bad_input');
+    row.rating = toRating(row.rating);
+  } else if (table === 'Episodes') {
+    if (row.watchedAt && !/^\d{4}-\d{2}-\d{2}T/.test(String(row.watchedAt))) throw apiErr('bad_input');
+    row.watchedAt = row.watchedAt || '';
+  } else if (table === 'Reflections') {
+    if (!row.showId || REFLECTION_SCOPES.indexOf(row.scope) < 0) throw apiErr('bad_input');
+    row.season = row.scope === 'show' ? null : toInt(row.season, 0, 1000);
+    row.number = row.scope === 'episode' ? toInt(row.number, 0, 100000) : null;
+    if (row.scope !== 'show' && row.season === null) throw apiErr('bad_input');
+    if (row.scope === 'episode' && row.number === null) throw apiErr('bad_input');
+    row.text = String(row.text || '').trim().slice(0, 5000);
+    row.rating = toRating(row.rating);
+    row.emoji = String(row.emoji || '').slice(0, 8);
+    if (!row.text && !row.rating && !row.emoji) throw apiErr('bad_input');
+  }
+}
+
+// ---------- Open Library and TVmaze ----------
+
+/** Open Library search.json -> a short list of books. */
+function parseOpenLibrary(json) {
+  return ((json && json.docs) || []).slice(0, 12).map(function (d) {
+    return {
+      key: String(d.key || ''),
+      title: String(d.title || '').slice(0, 200),
+      author: (d.author_name || []).slice(0, 2).join(', ').slice(0, 200),
+      coverUrl: d.cover_i ? 'https://covers.openlibrary.org/b/id/' + d.cover_i + '-M.jpg' : '',
+      totalPages: d.number_of_pages_median ? Math.round(d.number_of_pages_median) : null,
+      year: d.first_publish_year || null
+    };
+  }).filter(function (b) { return b.title; });
+}
+
+function httpsImage(url) { return url ? String(url).replace(/^http:/, 'https:') : ''; }
+
+/** TVmaze /search/shows -> a short list of shows. */
+function parseTvmazeSearch(json) {
+  return (json || []).slice(0, 12).map(function (r) {
+    var s = r.show || {};
+    return {
+      tvmazeId: s.id,
+      title: String(s.name || '').slice(0, 200),
+      posterUrl: httpsImage(s.image && (s.image.medium || s.image.original)),
+      year: s.premiered ? Number(String(s.premiered).slice(0, 4)) : null,
+      network: (s.network && s.network.name) || (s.webChannel && s.webChannel.name) || ''
+    };
+  }).filter(function (s) { return s.tvmazeId && s.title; });
+}
+
+/**
+ * TVmaze /shows/:id?embed=episodes -> what to save.
+ * existingShow: a live show already imported with the same tvmazeId (re-import adds only new episodes).
+ */
+function planShowImport(json, existingShow, existingEpisodes, newId) {
+  if (!json || !json.id || !json.name) throw apiErr('lookup_failed');
+  var show = existingShow ? null : {
+    id: newId(), tvmazeId: json.id, title: String(json.name).slice(0, 200),
+    posterUrl: httpsImage(json.image && (json.image.medium || json.image.original)),
+    status: 'watching', rating: null, reactions: {}, comments: []
+  };
+  var showId = existingShow ? existingShow.id : show.id;
+  var have = {};
+  (existingEpisodes || []).forEach(function (e) { if (e.showId === showId && !e.deleted) have[e.season + ':' + e.number] = true; });
+  var eps = ((json._embedded && json._embedded.episodes) || []).filter(function (e) {
+    // Specials have no number; they are left out.
+    return e.season !== null && e.number !== null && e.season !== undefined && e.number !== undefined && !have[e.season + ':' + e.number];
+  }).map(function (e) {
+    return {
+      id: newId(), showId: showId, season: Number(e.season), number: Number(e.number),
+      title: String(e.name || '').slice(0, 200), airdate: isDate(e.airdate) ? e.airdate : '', watchedAt: ''
+    };
+  });
+  return { show: show, showId: showId, episodes: eps };
+}
+
 function validateRow(table, row) {
+  validateReadWatch(table, row);
   if (table === 'Notes') {
     if (row.type !== 'note' && row.type !== 'memory') throw apiErr('bad_input');
     row.text = String(row.text || '').slice(0, 2000);
@@ -544,6 +680,7 @@ function toMoney(v, allowZero) {
 function canRemove(user, table, existing) {
   if (!canWrite(user, table, 'write')) return false;
   if (table === 'Categories') return false; // archive instead, so old transactions keep their category
+  if (table === 'Episodes') return false; // untick instead; they belong to an imported show
   var owner = OWNER_FIELD[table];
   return !owner || existing[owner] === user;
 }
@@ -578,6 +715,7 @@ if (typeof module !== 'undefined') {
     findNaturalMatch: findNaturalMatch, defaultCategoryRows: defaultCategoryRows, budgetsToCopy: budgetsToCopy,
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
-    lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey
+    lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
+    parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }

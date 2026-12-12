@@ -202,6 +202,41 @@ check('balance check adds an Untracked row and becomes the last balance', () => 
   assert.strictEqual(r.transaction.amount, 90.03);
 });
 
+check('Read: search, add a book, log a session, Faris reacts but cannot edit', () => {
+  assert.strictEqual(post({ action: 'searchBooks', token: her, q: 'x' }).error, 'bad_input');
+  const found = post({ action: 'searchBooks', token: her, q: 'little garden' }).data;
+  assert.strictEqual(found[0].title, 'The Little Garden');
+  assert.ok(gs._fetched.some(u => u.includes('q=little%20garden')));
+  const book = post({ action: 'upsert', token: her, table: 'Books', row: { title: found[0].title, author: found[0].author, coverUrl: found[0].coverUrl, totalPages: 240, shelf: 'reading', startedAt: '2026-12-01' } }).data;
+  const s = post({ action: 'upsert', token: her, table: 'ReadingSessions', row: { bookId: book.id, date: '2026-12-12', minutes: 30, fromPage: 0, toPage: 40 } }).data;
+  assert.strictEqual(s.toPage, 40);
+  assert.strictEqual(post({ action: 'upsert', token: faris, table: 'Books', row: { id: book.id, title: 'mine', shelf: 'want' } }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'react', token: faris, table: 'Books', id: book.id, emoji: '❤️' }).data.reactions.faris, '❤️');
+  const rows = post({ action: 'sync', token: faris, since: '' }).data.rows;
+  assert.strictEqual(rows.Books.length, 1);
+  assert.strictEqual(rows.ReadingSessions.length, 1);
+});
+
+check('Watch: search, import a show with episodes, tick, reflect', () => {
+  assert.strictEqual(post({ action: 'searchShows', token: her, q: 'harbour' }).data[0].tvmazeId, 9001);
+  assert.strictEqual(post({ action: 'importShow', token: faris, tvmazeId: 9001 }).error, 'forbidden');
+  const imp = post({ action: 'importShow', token: her, tvmazeId: 9001 }).data;
+  assert.strictEqual(imp.added, 5);
+  assert.strictEqual(post({ action: 'importShow', token: her, tvmazeId: 9001 }).data.added, 0); // nothing new
+  assert.strictEqual(post({ action: 'importShow', token: her, tvmazeId: 4040 }).error, 'lookup_failed');
+  let rows = post({ action: 'sync', token: her, since: '' }).data.rows;
+  assert.strictEqual(rows.Shows.length, 1);
+  assert.strictEqual(rows.Episodes.length, 5);
+  const pilot = rows.Episodes.find(e => e.season === 1 && e.number === 1);
+  assert.strictEqual(pilot.title, 'Pilot');
+  assert.strictEqual(pilot.showId, imp.showId);
+  const t = post({ action: 'upsert', token: her, table: 'Episodes', row: { id: pilot.id, watchedAt: '2026-12-12T20:00:00Z' } }).data;
+  assert.strictEqual(t.watchedAt, '2026-12-12T20:00:00Z');
+  assert.strictEqual(post({ action: 'remove', token: her, table: 'Episodes', id: pilot.id }).error, 'forbidden');
+  const refl = post({ action: 'upsert', token: her, table: 'Reflections', row: { showId: imp.showId, scope: 'episode', season: 1, number: 1, text: 'What an opening', rating: 4, emoji: '🥹' } }).data;
+  assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Told you!' }).data.comments.length, 1);
+});
+
 check('logout ends the session', () => {
   post({ action: 'logout', token: faris });
   assert.strictEqual(post({ action: 'me', token: faris }).error, 'unauthorized');

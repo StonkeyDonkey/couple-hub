@@ -367,4 +367,65 @@ check('bank rows: only category and note can change; a category clears To sort',
   assert.strictEqual(core.buildUpsert('her', 'Transactions', null, { amount: 50, date: '2026-10-15', categoryId: 'c', kind: 'atm' }).kind, 'manual');
 });
 
+const RW = require('./fixtures/readWatch.js');
+check('Open Library results', () => {
+  const books = core.parseOpenLibrary(RW.openLibrary);
+  assert.strictEqual(books.length, 2);
+  assert.deepStrictEqual(books[0], { key: '/works/OL1W', title: 'The Little Garden', author: 'Nadia Samir',
+    coverUrl: 'https://covers.openlibrary.org/b/id/1234567-M.jpg', totalPages: 240, year: 2019 });
+  assert.strictEqual(books[1].author, 'Nadia Samir, Omar Fathy');
+  assert.strictEqual(books[1].coverUrl, '');
+  assert.deepStrictEqual(core.parseOpenLibrary(null), []);
+});
+
+check('TVmaze results (http posters become https)', () => {
+  const shows = core.parseTvmazeSearch(RW.tvmazeSearch);
+  assert.deepStrictEqual(shows[0], { tvmazeId: 9001, title: 'Harbour Lights', year: 2021, network: 'Sample TV',
+    posterUrl: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/1.jpg' });
+  assert.strictEqual(shows[1].posterUrl, '');
+  assert.strictEqual(shows[1].network, 'Streamy');
+});
+
+check('show import: episodes once, specials skipped, re-import adds only new ones', () => {
+  let n = 0; const id = () => 'x' + (++n);
+  const first = core.planShowImport(RW.tvmazeShow, null, [], id);
+  assert.strictEqual(first.show.tvmazeId, 9001);
+  assert.strictEqual(first.show.status, 'watching');
+  assert.deepStrictEqual(first.episodes.map(e => e.season + 'x' + e.number), ['1x1', '1x2', '1x3', '2x1', '2x2']);
+  assert.strictEqual(first.episodes[4].airdate, '');
+  const saved = Object.assign({}, first.show, { deleted: false });
+  const again = core.planShowImport(RW.tvmazeShow, saved, first.episodes.slice(0, 3).map(e => Object.assign({ deleted: false }, e)), id);
+  assert.strictEqual(again.show, null);
+  assert.deepStrictEqual(again.episodes.map(e => e.season + 'x' + e.number), ['2x1', '2x2']);
+  assert.throws(() => core.planShowImport({}, null, [], id), /lookup_failed/);
+});
+
+check('books, sessions, notes: checks', () => {
+  const book = core.buildUpsert('her', 'Books', null, { title: '  A Book ', totalPages: 100, currentPage: 150, shelf: 'reading', coverUrl: 'https://x.org/c.jpg' });
+  assert.strictEqual(book.title, 'A Book');
+  assert.strictEqual(book.currentPage, 100);
+  assert.throws(() => core.buildUpsert('her', 'Books', null, { title: 'x', shelf: 'nope' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Books', null, { title: 'x', shelf: 'want', coverUrl: 'javascript:alert(1)' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Books', null, { title: 'x', shelf: 'finished', rating: 9 }), /bad_input/);
+  assert.throws(() => core.buildUpsert('faris', 'Books', null, { title: 'x', shelf: 'want' }), /forbidden/);
+  assert.strictEqual(core.buildUpsert('her', 'ReadingSessions', null, { bookId: 'b', date: '2026-12-12', minutes: 25, fromPage: 10, toPage: 30 }).minutes, 25);
+  assert.throws(() => core.buildUpsert('her', 'ReadingSessions', null, { bookId: 'b', date: '2026-12-12', fromPage: 30, toPage: 10 }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'ReadingSessions', null, { bookId: 'b', date: '2026-12-12' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'BookNotes', null, { bookId: 'b', kind: 'quote', text: ' ' }), /bad_input/);
+});
+
+check('shows, episodes, reflections: checks', () => {
+  assert.throws(() => core.buildUpsert('her', 'Episodes', null, { watchedAt: '' }), /bad_input/);
+  const ep = { id: 'e', showId: 's', season: 1, number: 1, title: 'Pilot', watchedAt: '', deleted: false };
+  const ticked = core.buildUpsert('her', 'Episodes', ep, { watchedAt: '2026-12-12T20:00:00Z', title: 'changed', season: 9 });
+  assert.strictEqual(ticked.title, 'Pilot');
+  assert.strictEqual(ticked.season, 1);
+  assert.strictEqual(core.canRemove('her', 'Episodes', ep), false);
+  assert.throws(() => core.buildUpsert('her', 'Shows', null, { title: 'x', status: 'binging' }), /bad_input/);
+  const r = core.buildUpsert('her', 'Reflections', null, { showId: 's', scope: 'season', season: 1, number: 4, text: 'Loved it', rating: 5 });
+  assert.strictEqual(r.number, null);
+  assert.throws(() => core.buildUpsert('her', 'Reflections', null, { showId: 's', scope: 'episode', season: 1, text: 'x' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Reflections', null, { showId: 's', scope: 'show' }), /bad_input/);
+});
+
 console.log('\n' + passed + ' checks passed');

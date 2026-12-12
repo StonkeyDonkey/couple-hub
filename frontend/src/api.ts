@@ -79,6 +79,9 @@ export function authed(token: string) {
     splitCash: (transactionId: string, parts: { categoryId: string; amount: number; note?: string }[]) =>
       call<unknown[]>('splitCash', { transactionId, parts }, token),
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
+    searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
+    searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
+    importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }
 }
 
@@ -86,3 +89,6 @@ export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(9))
   return Array.from(bytes, (b) => 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[b % 62]).join('')
 }
+
+export type BookHit = { key: string; title: string; author: string; coverUrl: string; totalPages: number | null; year: number | null }
+export type ShowHit = { tvmazeId: number; title: string; posterUrl: string; year: number | null; network: string }

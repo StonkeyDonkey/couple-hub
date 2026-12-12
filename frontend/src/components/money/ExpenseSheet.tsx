@@ -2,14 +2,14 @@ import { useState, type MouseEvent } from 'react'
 import { useStore } from '../../store'
 import { useMoney } from '../../useMoney'
 import { formatEGP, parseAmount, txTitle } from '../../money'
-import { formatDay, timeAgo, todayCairo } from '../../dates'
-import { nameOf } from '../../people'
+import { formatDay, todayCairo } from '../../dates'
 import { newId } from '../../api'
 import { t } from '../../strings'
 import type { Transaction } from '../../types'
 import Sheet from '../Sheet'
 import CategoryPicker from './CategoryPicker'
 import { useBurst } from '../Burst'
+import Thread from '../Thread'
 
 /** New expense, or one existing transaction: she edits it, Faris reacts and comments. */
 export default function ExpenseSheet({ tx: opened, onClose }: { tx: Transaction | null; onClose: () => void }) {
@@ -85,7 +85,7 @@ function ExpenseForm({ tx, onClose }: { tx: Transaction | null; onClose: () => v
       <button className="primary-button wide" onClick={submit}>{t.save}</button>
       {tx && (
         <>
-          <Thread tx={tx} />
+          <Thread table="Transactions" row={tx} />
           <div className="center">
             <button className="danger-button" onClick={() => { if (confirm(t.money.deleteExpense)) { remove('Transactions', tx.id); onClose() } }}>{t.delete}</button>
           </div>
@@ -119,32 +119,7 @@ function TransactionView({ tx, onClose }: { tx: Transaction; onClose: () => void
       <div className="center">
         <button className={loved ? 'reaction picked' : 'reaction'} onClick={heart} aria-pressed={loved}>❤️</button>
       </div>
-      <Thread tx={tx} />
+      <Thread table="Transactions" row={tx} />
     </Sheet>
-  )
-}
-
-function Thread({ tx }: { tx: Transaction }) {
-  const { session, names, comment } = useStore()
-  const [text, setText] = useState('')
-  const send = () => { if (text.trim()) { comment('Transactions', tx.id, text); setText('') } }
-  const hearts = Object.entries(tx.reactions || {})
-  return (
-    <div className="tx-thread">
-      <div className="label">{t.money.comments}{hearts.length > 0 && <span> · {hearts.map(([u, e]) => `${e} ${nameOf(u as 'her' | 'faris', names)}`).join(', ')}</span>}</div>
-      <div className="thread">
-        {(tx.comments || []).map((c) => (
-          <div key={c.id} className={c.user === session.user ? 'bubble mine' : 'bubble'}>
-            <div>{c.text}</div>
-            <div className="bubble-meta">{c.user === session.user ? t.us.you : nameOf(c.user, names)} · {timeAgo(c.at)}</div>
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t.money.comment} maxLength={1000}
-          onKeyDown={(e) => e.key === 'Enter' && send()} />
-        <button className="primary-button" onClick={send} disabled={!text.trim()}>{t.us.send}</button>
-      </div>
-    </div>
   )
 }

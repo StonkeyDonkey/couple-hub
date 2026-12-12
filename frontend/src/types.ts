@@ -42,10 +42,26 @@ export type Rule = Base & { field: 'merchant' | 'counterparty'; pattern: string;
 export type BalanceCheck = Base & { date: string; actualBalance: number; lastKnownBalance: number | null; difference: number }
 export type Unparsed = Base & { receivedAt: string; raw: string; resolved: boolean }
 
+export type Shelf = 'reading' | 'want' | 'finished'
+export type Book = Base & {
+  title: string; author: string; coverUrl: string; totalPages: number | null; currentPage: number; shelf: Shelf
+  startedAt: string; finishedAt: string; rating: number | null; reflection: string; reactions: Reactions; comments: Comment[]
+}
+export type ReadingSession = Base & { bookId: string; date: string; minutes: number; fromPage: number | null; toPage: number | null; note: string }
+export type BookNote = Base & { bookId: string; page: number | null; kind: 'quote' | 'note'; text: string }
+export type ShowStatus = 'watching' | 'paused' | 'finished' | 'dropped'
+export type Show = Base & { tvmazeId: number | null; title: string; posterUrl: string; status: ShowStatus; rating: number | null }
+export type Episode = Base & { showId: string; season: number; number: number; title: string; airdate: string; watchedAt: string }
+export type Reflection = Base & {
+  showId: string; scope: 'episode' | 'season' | 'show'; season: number | null; number: number | null
+  text: string; rating: number | null; emoji: string; reactions: Reactions; comments: Comment[]
+}
+
 export type Tables = {
   Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo
   Categories: Category; Budgets: Budget; Income: Income; Transactions: Transaction
   Rules: Rule; BalanceChecks: BalanceCheck; Unparsed: Unparsed
+  Books: Book; ReadingSessions: ReadingSession; BookNotes: BookNote; Shows: Show; Episodes: Episode; Reflections: Reflection
 }
 export type TableName = keyof Tables
 

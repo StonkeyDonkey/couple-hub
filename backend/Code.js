@@ -44,6 +44,9 @@ function route_(req) {
     case 'review': return review_(user, req.id, req.as, req.categoryId, req.makeRule);
     case 'splitCash': return splitCash_(user, req.transactionId, req.parts);
     case 'balanceCheck': return balanceCheck_(user, req.actualBalance);
+    case 'searchBooks': return searchBooks_(req.q);
+    case 'searchShows': return searchShows_(req.q);
+    case 'importShow': return importShow_(user, req.tvmazeId);
     default: throw apiError_('unknown_action');
   }
 }
@@ -89,6 +92,43 @@ function remove_(user, table, id) {
       });
     }
     return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+// ---------- Read and Watch ----------
+
+function fetchJson_(url) {
+  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'User-Agent': 'OurHub/1.0 (private app)' } });
+  if (res.getResponseCode() !== 200) throw apiError_('lookup_failed');
+  return JSON.parse(res.getContentText());
+}
+
+function searchQuery_(q) {
+  q = String(q || '').trim().slice(0, 100);
+  if (q.length < 2) throw apiError_('bad_input');
+  return encodeURIComponent(q);
+}
+
+function searchBooks_(q) {
+  return parseOpenLibrary(fetchJson_('https://openlibrary.org/search.json?limit=12&fields=key,title,author_name,cover_i,number_of_pages_median,first_publish_year&q=' + searchQuery_(q)));
+}
+
+function searchShows_(q) {
+  return parseTvmazeSearch(fetchJson_('https://api.tvmaze.com/search/shows?q=' + searchQuery_(q)));
+}
+
+/** Pulls in a show and all its episodes once (again later = only the new episodes). */
+function importShow_(user, tvmazeId) {
+  if (!canWrite(user, 'Shows', 'write')) throw apiError_('forbidden');
+  var id = Number(tvmazeId);
+  if (!(id > 0) || Math.floor(id) !== id) throw apiError_('bad_input');
+  var json = fetchJson_('https://api.tvmaze.com/shows/' + id + '?embed=episodes');
+  return withLock_(function () {
+    var existing = readRows_('Shows', true).filter(function (s) { return !s.deleted && Number(s.tvmazeId) === id; })[0] || null;
+    var plan = planShowImport(json, existing, readRows_('Episodes', true), newId_);
+    if (plan.show) saveRow_('Shows', plan.show, null);
+    appendRows_('Episodes', plan.episodes);
+    return { showId: plan.showId, added: plan.episodes.length };
   });
 }
 
@@ -402,6 +442,25 @@ function saveRow_(table, row, existing) {
 
 function appendRow_(table, obj) {
   return saveRow_(table, obj, null);
+}
+
+/** Many new rows in one write (a show can have hundreds of episodes). */
+function appendRows_(table, rows) {
+  if (!rows.length) return [];
+  saveRow_(table, rows[0], null); // also adds any missing header columns
+  if (rows.length === 1) return rows;
+  var sheet = sheet_(table);
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var now = nowIso_();
+  var values = rows.slice(1).map(function (r) {
+    var row = Object.assign({}, r, { id: r.id || newId_(), createdAt: now, updatedAt: now, deleted: false });
+    return header.map(function (h) { return h ? encodeValue(h, row[h]) : ''; });
+  });
+  var range = sheet.getRange(sheet.getLastRow() + 1, 1, values.length, header.length);
+  range.setNumberFormat('@');
+  range.setValues(values);
+  delete rowsCache__[table];
+  return rows;
 }
 
 /** Sheets may hand back Date objects for date-looking cells; turn them back into text. */

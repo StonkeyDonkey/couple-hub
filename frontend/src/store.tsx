@@ -12,6 +12,7 @@ type Saved = { since: string; data: Data; startDate: string; names: Names | null
 const EMPTY: Data = {
   Notes: {}, Moods: {}, Dates: {}, Todos: {}, Categories: {}, Budgets: {}, Income: {}, Transactions: {},
   Rules: {}, BalanceChecks: {}, Unparsed: {},
+  Books: {}, ReadingSessions: {}, BookNotes: {}, Shows: {}, Episodes: {}, Reflections: {},
 }
 const POLL_MS = 30_000
 
@@ -151,7 +152,8 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
     const now = new Date().toISOString()
     const owner = table === 'Moods' ? { user: session.user }
       : table === 'Notes' ? { author: session.user, reactions: {}, replies: [] }
-      : table === 'Transactions' ? { source: 'manual', kind: 'manual', direction: 'out', reactions: {}, comments: [] } : {}
+      : table === 'Transactions' ? { source: 'manual', kind: 'manual', direction: 'out', reactions: {}, comments: [] }
+      : table === 'Books' || table === 'Reflections' ? { reactions: {}, comments: [] } : {}
     const local = { ...(existing || { createdAt: now, deleted: false, ...owner }), ...row, id, updatedAt: now } as Tables[K]
     const result = optimistic(table, id, local, () => api.upsert<Tables[K]>(table, { ...row, id }))
     if (table === 'Moods') {

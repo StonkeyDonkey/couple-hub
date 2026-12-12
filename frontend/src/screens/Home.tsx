@@ -9,8 +9,11 @@ import { Confetti } from '../components/Burst'
 import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
+import NowCard from '../components/NowCard'
 
-export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onLogout }: { onOpenCalendar: () => void; onOpenUs: () => void; onOpenMoney: () => void; onLogout: () => void }) {
+export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
+  onOpenCalendar: () => void; onOpenUs: () => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
+}) {
   const { session, data, names, startDate, save } = useStore()
   const me = session.user
   const partner = partnerOf(me)
@@ -96,6 +99,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onLogout }
           ))}
         </section>
       )}
+
+      <NowCard onOpenRead={onOpenRead} onOpenWatch={onOpenWatch} />
 
       <h2 className="section-title">{t.home.newestFrom(nameOf(partner, names))}</h2>
       {newestFromPartner
