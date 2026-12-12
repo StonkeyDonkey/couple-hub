@@ -239,7 +239,7 @@ h1, h2 { margin: 0 0 12px; font-weight: 800; }
   display: flex; align-items: flex-end; animation: fade 0.2s ease;
 }
 .sheet {
-  width: 100%; max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  width: 100%; max-height: 92%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   background: var(--cream);
   border-radius: 24px 24px 0 0;
   padding: 8px 18px calc(var(--safe-bottom) + 18px);
@@ -247,6 +247,8 @@ h1, h2 { margin: 0 0 12px; font-weight: 800; }
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: -8px; background: var(--cream); z-index: 1; padding-top: 8px; }
 .sheet-head h2 { margin: 0; font-size: 19px; }
+/* Keyboard open: the sheet may use the whole visible area, and needs no home-bar gap. */
+.sheet-backdrop.keyboard-open .sheet { max-height: 100%; border-radius: 18px 18px 0 0; padding-bottom: 12px; }
 @keyframes slide-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
