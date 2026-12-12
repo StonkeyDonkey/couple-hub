@@ -32,8 +32,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     navigator.vibrate?.(30)
     try {
       const r = await api.notify()
-      showToast(r.tooSoon ? t.notify.tooSoon : r.sent ? t.notify.sent(nameOf(partner, names)) : t.notify.failed)
-    } catch { showToast(t.notify.failed) }
+      showToast(r.tooSoon ? t.notify.tooSoon : r.sent ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(r.code ?? 0))
+    } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
   }
 
   const today = todayCairo()

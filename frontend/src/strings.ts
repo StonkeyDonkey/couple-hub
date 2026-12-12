@@ -87,6 +87,10 @@ export const en = {
     sent: (name: string) => `Sent to ${name} 💗`,
     tooSoon: 'Just sent one 💗',
     failed: "Couldn't send it. Try again.",
+    failedCode: (code: number) =>
+      code === 429 ? "ntfy is busy right now (error 429). Try again in a minute."
+      : code === 0 ? "ntfy didn't answer (error 0). Try again."
+      : `ntfy refused it (error ${code}). Try again.`,
     setup: 'Notifications',
     title: 'Get notifications',
     intro: (name: string) => `Get a buzz when ${name} leaves a note, writes or opens a letter, or taps “Thinking of you”. It uses the free ntfy app.`,

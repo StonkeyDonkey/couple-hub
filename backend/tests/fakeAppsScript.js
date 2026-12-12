@@ -59,7 +59,7 @@ function createContext() {
     },
   };
   const ctx = {
-    console: { log() {}, error: console.error },
+    console: { log() {}, warn() {}, error: console.error },
     SpreadsheetApp: { create: () => spreadsheet, openById: () => spreadsheet },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k) => (k in props ? props[k] : null),
@@ -72,8 +72,10 @@ function createContext() {
     UrlFetchApp: {
       fetch(url, opts) {
         if (url.startsWith('https://ntfy.sh')) {
-          ctx._ntfy = (ctx._ntfy || []).concat(JSON.parse(opts.payload));
-          return { getResponseCode: () => 200, getContentText: () => '{}' };
+          const code = (ctx._ntfyCodes && ctx._ntfyCodes.length) ? ctx._ntfyCodes.shift() : 200;
+          ctx._ntfyAuth = (opts.headers || {}).Authorization;
+          if (code === 200) ctx._ntfy = (ctx._ntfy || []).concat(JSON.parse(opts.payload));
+          return { getResponseCode: () => code, getContentText: () => '{}' };
         }
         const fx = require('./fixtures/readWatch.js');
         const body = url.includes('openlibrary.org/search') ? fx.openLibrary
@@ -99,6 +101,7 @@ function createContext() {
     },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
+      sleep: () => {},
       formatDate: (d, _tz, pattern) => {
         const iso = d.toISOString();
         if (pattern === 'yyyy-MM-dd') return iso.slice(0, 10);

@@ -306,6 +306,21 @@ check('notifications: heart, notes, letters; never the words; one heart per 30 s
   assert.ok(post({ action: 'testNotify', token: her }).data.sent);
   assert.strictEqual(gs._ntfy.at(-1).topic, herTopic);
   assert.ok(gs._ntfy.every((n) => n.click === 'https://stonkeydonkey.github.io/couple-hub/'));
+  assert.strictEqual(gs._ntfyAuth, undefined); // no ntfy account set: sent without a token
+  // ntfy busy once, then fine: retried and delivered
+  const before = gs._ntfy.length;
+  gs._ntfyCodes = [429, 200];
+  assert.deepStrictEqual(post({ action: 'testNotify', token: her }).data, { sent: true, code: 200 });
+  assert.strictEqual(gs._ntfy.length, before + 1);
+  // ntfy refuses twice: the error code reaches the phone, and the heart can be tapped again at once
+  gs._ntfyCodes = [429, 429];
+  assert.deepStrictEqual(post({ action: 'notify', token: her }).data, { sent: false, code: 429 });
+  gs._ntfyCodes = [];
+  assert.strictEqual(post({ action: 'notify', token: her }).data.sent, true);
+  // with our own ntfy account the request is signed
+  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', 'tk_test');
+  post({ action: 'testNotify', token: her });
+  assert.strictEqual(gs._ntfyAuth, 'Bearer tk_test');
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {

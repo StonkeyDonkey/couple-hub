@@ -61,7 +61,7 @@ function route_(req) {
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user);
     case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
-    case 'testNotify': return { sent: sendNotification_(user, 'test', user) };
+    case 'testNotify': { var r = sendNotification_(user, 'test', user); return { sent: r.ok, code: r.code }; }
     default: throw apiError_('unknown_action');
   }
 }
@@ -154,18 +154,32 @@ function ntfyTopic_(user) {
   return topic;
 }
 
-/** Sends one push. Never throws: a notification failing must not undo what was saved. */
+/**
+ * Sends one push. Never throws: a notification failing must not undo what was saved.
+ * Returns { ok, code } where code is ntfy's HTTP status (0 = no answer at all).
+ * Apps Script shares its internet addresses with many other scripts, so ntfy.sh may
+ * rate-limit "us" for someone else's traffic. Signing the request with our own free
+ * ntfy account (NTFY_TOKEN in Script Properties) makes the limits ours alone.
+ */
 function sendNotification_(to, kind, from) {
+  var code = 0;
   try {
     var n = buildNotification(kind, from, publicNames(getConfig_()));
-    var res = UrlFetchApp.fetch(NTFY_SERVER + '/', {
+    var opts = {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       payload: JSON.stringify({ topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL })
-    });
-    return res.getResponseCode() < 300;
-  } catch (e) {
-    return false;
-  }
+    };
+    var token = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN');
+    if (token) opts.headers = { Authorization: 'Bearer ' + token };
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (attempt) Utilities.sleep(1500);
+      try { code = UrlFetchApp.fetch(NTFY_SERVER + '/', opts).getResponseCode(); } catch (e) { code = 0; }
+      if (code >= 200 && code < 300) return { ok: true, code: code };
+      if (code >= 400 && code < 500 && code !== 429) break; // our mistake: retrying won't help
+    }
+  } catch (e) { /* fall through */ }
+  console.warn('ntfy failed: ' + kind + ' to ' + to + ' code ' + code);
+  return { ok: false, code: code };
 }
 
 /** The "thinking of you" button: at most one every 30 seconds per person. */
@@ -174,7 +188,9 @@ function notify_(user) {
   var key = 'heart_' + user;
   if (cache.get(key)) return { sent: false, tooSoon: true };
   cache.put(key, '1', 30);
-  return { sent: sendNotification_(partnerOfUser(user), 'heart', user) };
+  var r = sendNotification_(partnerOfUser(user), 'heart', user);
+  if (!r.ok) cache.remove(key); // let her try again straight away
+  return { sent: r.ok, code: r.code };
 }
 
 // ---------- Read and Watch ----------

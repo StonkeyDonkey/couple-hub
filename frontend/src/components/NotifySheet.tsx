@@ -22,8 +22,8 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
   async function test() {
     try {
       const r = await api.testNotify()
-      showToast(r.sent ? t.notify.testSent : t.notify.failed)
-    } catch { showToast(t.notify.failed) }
+      showToast(r.sent ? t.notify.testSent : t.notify.failedCode(r.code ?? 0))
+    } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
   }
 
   return (
