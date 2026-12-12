@@ -70,7 +70,11 @@ function createContext() {
     }) },
     // Open Library / TVmaze: answered from made-up fixtures, so tests and the mock server work offline.
     UrlFetchApp: {
-      fetch(url) {
+      fetch(url, opts) {
+        if (url.startsWith('https://ntfy.sh')) {
+          ctx._ntfy = (ctx._ntfy || []).concat(JSON.parse(opts.payload));
+          return { getResponseCode: () => 200, getContentText: () => '{}' };
+        }
         const fx = require('./fixtures/readWatch.js');
         const body = url.includes('openlibrary.org/search') ? fx.openLibrary
           : url.includes('tvmaze.com/search/shows') ? fx.tvmazeSearch

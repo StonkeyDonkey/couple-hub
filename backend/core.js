@@ -412,6 +412,29 @@ function changedSince(rows, since) {
   return rows.filter(function (r) { return (Date.parse(r.updatedAt) || 0) >= t; });
 }
 
+// ---------- notifications (ntfy) ----------
+// ntfy.sh is a public relay, so messages never carry what was written: only who and what kind.
+function partnerOfUser(user) { return user === 'faris' ? 'her' : 'faris'; }
+
+function senderName(user, names) {
+  return user === 'faris' ? names.farisName : (names.herNickname || names.herName);
+}
+
+/** Title, message and ntfy tags (emoji names) for one event. */
+function buildNotification(kind, from, names) {
+  var n = senderName(from, names);
+  var all = {
+    heart: { title: n + ' is thinking of you', message: 'Sending you love 💗', tags: ['heart'] },
+    note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌', tags: ['love_letter'] },
+    memory: { title: 'A new memory from ' + n, message: 'Open Our Hub to see it 📸', tags: ['camera'] },
+    letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️', tags: ['envelope'] },
+    letterOpened: { title: n + ' opened your letter', message: 'Your letter was read 💗', tags: ['love_letter'] },
+    test: { title: 'Notifications work 🎉', message: 'This phone will now get Our Hub notifications.', tags: ['tada'] }
+  };
+  if (!all[kind]) throw apiErr('bad_input');
+  return all[kind];
+}
+
 // ---------- open-when letters ----------
 /**
  * What a person may see of a letter. The writer sees everything. The reader gets the body
@@ -769,6 +792,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, buildNotification: buildNotification, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }

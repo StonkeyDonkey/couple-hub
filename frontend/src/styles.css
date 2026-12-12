@@ -491,3 +491,17 @@ button.star { font-size: 1.9rem; min-width: var(--tap); min-height: var(--tap); 
 .letter-sign { text-align: end; font-weight: 800; color: var(--rose-dark); margin: 16px 0 0; }
 .letter-input { min-height: 180px; }
 .home-letters { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- notifications ---------- */
+.heart-button {
+  display: block; width: 100%; min-height: 64px; margin: 14px 0; border: none; border-radius: 999px;
+  background: linear-gradient(135deg, var(--rose), #e86a9a); color: #fff; font: inherit; font-size: 20px; font-weight: 800;
+  box-shadow: 0 8px 22px rgba(194, 51, 106, 0.3);
+}
+.heart-button:active { transform: scale(0.97); }
+.steps { padding-inline-start: 22px; line-height: 1.5; }
+.steps li { margin: 6px 0; }
+.topic-box {
+  font-family: ui-monospace, Menlo, monospace; font-size: 15px; background: #fff; border: 1px dashed var(--pink);
+  border-radius: 12px; padding: 12px; margin: 8px 0; word-break: break-all; user-select: all; -webkit-user-select: all;
+}

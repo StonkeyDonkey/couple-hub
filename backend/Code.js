@@ -59,6 +59,9 @@ function route_(req) {
     case 'searchShows': return searchShows_(req.q);
     case 'importShow': return importShow_(user, req.tvmazeId);
     case 'openLetter': return openLetter_(user, req.id);
+    case 'notify': return notify_(user);
+    case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
+    case 'testNotify': return { sent: sendNotification_(user, 'test', user) };
     default: throw apiError_('unknown_action');
   }
 }
@@ -84,7 +87,8 @@ function sync_(user, req) {
 }
 
 function upsert_(user, table, input) {
-  return withLock_(function () {
+  var created = false;
+  var saved = withLock_(function () {
     if (!input) throw apiError_('bad_input');
     var rows = readRows_(table, true);
     var existing = input.id ? findById_(rows, input.id) : null;
@@ -96,8 +100,13 @@ function upsert_(user, table, input) {
       var p = findById_(readRows_(parent.table, true), row[parent.field]);
       if (!p || p.deleted) throw apiError_('not_found');
     }
+    created = !existing;
     return stripRowIndex_(saveRow_(table, row, existing));
   });
+  // Notify outside the lock, so a slow ntfy never holds up other writes.
+  if (created && table === 'Notes') sendNotification_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
+  if (created && table === 'Letters') sendNotification_(partnerOfUser(user), 'letter', user);
+  return saved;
 }
 
 function remove_(user, table, id) {
@@ -117,13 +126,55 @@ function remove_(user, table, id) {
 }
 
 function openLetter_(user, id) {
-  return withLock_(function () {
+  var firstTime = false;
+  var opened = withLock_(function () {
     var existing = findById_(readRows_('Letters', true), id);
     var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     var row = planOpenLetter(existing, user, today, nowIso_());
-    // The writer's notification comes with ntfy in phase 7.
-    return stripRowIndex_(row === existing ? existing : saveRow_('Letters', row, existing));
+    firstTime = row !== existing;
+    return stripRowIndex_(firstTime ? saveRow_('Letters', row, existing) : existing);
   });
+  if (firstTime) sendNotification_(opened.author, 'letterOpened', user);
+  return opened;
+}
+
+// ---------- notifications (ntfy.sh, free) ----------
+var NTFY_SERVER = 'https://ntfy.sh';
+var APP_URL = 'https://stonkeydonkey.github.io/couple-hub/';
+
+/** Each person's private ntfy topic, made the first time it's needed and kept in Script Properties. */
+function ntfyTopic_(user) {
+  var props = PropertiesService.getScriptProperties();
+  var key = 'NTFY_TOPIC_' + user.toUpperCase();
+  var topic = props.getProperty(key);
+  if (!topic) {
+    topic = 'ourhub-' + Utilities.getUuid().replace(/-/g, '');
+    props.setProperty(key, topic);
+  }
+  return topic;
+}
+
+/** Sends one push. Never throws: a notification failing must not undo what was saved. */
+function sendNotification_(to, kind, from) {
+  try {
+    var n = buildNotification(kind, from, publicNames(getConfig_()));
+    var res = UrlFetchApp.fetch(NTFY_SERVER + '/', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL })
+    });
+    return res.getResponseCode() < 300;
+  } catch (e) {
+    return false;
+  }
+}
+
+/** The "thinking of you" button: at most one every 30 seconds per person. */
+function notify_(user) {
+  var cache = CacheService.getScriptCache();
+  var key = 'heart_' + user;
+  if (cache.get(key)) return { sent: false, tooSoon: true };
+  cache.put(key, '1', 30);
+  return { sent: sendNotification_(partnerOfUser(user), 'heart', user) };
 }
 
 // ---------- Read and Watch ----------

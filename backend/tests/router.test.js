@@ -281,6 +281,33 @@ check('letters: a sealed letter never reaches her before it unlocks', () => {
   assert.ok(post({ action: 'upsert', token: her, table: 'Letters', row: { title: 'Open when you miss me', unlockType: 'anytime', body: 'hi' } }).ok);
 });
 
+check('notifications: heart, notes, letters; never the words; one heart per 30 s', () => {
+  gs._ntfy = [];
+  const herTopic = post({ action: 'notifySettings', token: her }).data.topic;
+  const hisTopic = post({ action: 'notifySettings', token: faris }).data.topic;
+  assert.ok(/^ourhub-[a-f0-9]{32}$/.test(herTopic) && herTopic !== hisTopic);
+  assert.strictEqual(post({ action: 'notifySettings', token: her }).data.topic, herTopic); // stays the same
+  assert.strictEqual(post({ action: 'notify', token: faris }).data.sent, true);
+  assert.strictEqual(post({ action: 'notify', token: faris }).data.tooSoon, true);
+  assert.strictEqual(gs._ntfy.length, 1);
+  assert.strictEqual(gs._ntfy[0].topic, herTopic);
+  assert.strictEqual(gs._ntfy[0].title, 'Faris is thinking of you');
+  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'private words' } });
+  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'edited words' } }); // an edit: no second push
+  assert.strictEqual(gs._ntfy.length, 2);
+  assert.strictEqual(gs._ntfy[1].topic, hisTopic);
+  assert.strictEqual(gs._ntfy[1].title, 'A new note from Manmony');
+  post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterNtfy1', title: 'Open when bored', unlockType: 'anytime', body: 'secret letter text' } });
+  post({ action: 'openLetter', token: her, id: 'letterNtfy1' });
+  post({ action: 'openLetter', token: her, id: 'letterNtfy1' }); // opening again: no second push
+  assert.deepStrictEqual(gs._ntfy.slice(2).map((n) => [n.topic, n.title]), [[herTopic, 'Faris wrote you a letter'], [hisTopic, 'Manmony opened your letter']]);
+  const all = JSON.stringify(gs._ntfy);
+  assert.ok(!all.includes('private') && !all.includes('secret') && !all.includes('Open when bored'));
+  assert.ok(post({ action: 'testNotify', token: her }).data.sent);
+  assert.strictEqual(gs._ntfy.at(-1).topic, herTopic);
+  assert.ok(gs._ntfy.every((n) => n.click === 'https://stonkeydonkey.github.io/couple-hub/'));
+});
+
 check('no sessions, notes or reflections for a book or show the server does not have', () => {
   assert.strictEqual(post({ action: 'upsert', token: her, table: 'ReadingSessions', row: { bookId: 'ghost12345', date: '2026-12-12', minutes: 5 } }).error, 'not_found');
   assert.strictEqual(post({ action: 'upsert', token: her, table: 'BookNotes', row: { bookId: 'ghost12345', kind: 'note', text: 'x' } }).error, 'not_found');

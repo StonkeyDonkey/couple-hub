@@ -8,7 +8,8 @@ import type { UsSection } from './Us'
 import { nameOf, partnerOf, useTodayMood } from '../people'
 import Avatar from '../components/Avatar'
 import MoodPicker from '../components/MoodPicker'
-import { Confetti } from '../components/Burst'
+import { Confetti, useBurst } from '../components/Burst'
+import NotifySheet from '../components/NotifySheet'
 import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
@@ -17,12 +18,23 @@ import NowCard from '../components/NowCard'
 export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
   onOpenCalendar: () => void; onOpenUs: (section?: UsSection) => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
 }) {
-  const { session, data, names, startDate, save } = useStore()
+  const { session, data, names, startDate, save, api, showToast } = useStore()
   const me = session.user
   const partner = partnerOf(me)
   const myMood = useTodayMood(me)
   const partnerMood = useTodayMood(partner)
   const [editingMood, setEditingMood] = useState(false)
+  const [notifySetup, setNotifySetup] = useState(false)
+  const { fire, layer } = useBurst()
+
+  async function sendHeart(e: React.MouseEvent) {
+    fire(e.clientX, e.clientY, '💗')
+    navigator.vibrate?.(30)
+    try {
+      const r = await api.notify()
+      showToast(r.tooSoon ? t.notify.tooSoon : r.sent ? t.notify.sent(nameOf(partner, names)) : t.notify.failed)
+    } catch { showToast(t.notify.failed) }
+  }
 
   const today = todayCairo()
   const days = daysTogether(startDate, today)
@@ -62,6 +74,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
           {partnerMood?.note && <p className="muted">“{partnerMood.note}”</p>}
         </div>
       </section>
+
+      <button className="heart-button" onClick={sendHeart}>💗 {t.notify.heart}</button>
 
       <section className="card days-card">
         {days > 0 ? (
@@ -135,7 +149,10 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
 
       <button className="secondary-button wide" onClick={onOpenCalendar}>📅 {t.home.moodCalendar}</button>
       {!standalone && <p className="muted small center">{t.home.installTip}</p>}
+      <button className="secondary-button wide" onClick={() => setNotifySetup(true)}>🔔 {t.notify.setup}</button>
       <div className="center"><button className="link-button" onClick={onLogout}>{t.logout}</button></div>
+      {notifySetup && <NotifySheet onClose={() => setNotifySetup(false)} />}
+      {layer}
 
     </div>
   )

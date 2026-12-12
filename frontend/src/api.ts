@@ -84,6 +84,9 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
+    notify: () => call<{ sent: boolean; tooSoon?: boolean }>('notify', {}, token),
+    notifySettings: () => call<{ topic: string; server: string }>('notifySettings', {}, token),
+    testNotify: () => call<{ sent: boolean }>('testNotify', {}, token),
     openLetter: (id: string) => call<Letter>('openLetter', { id }, token),
     importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }
