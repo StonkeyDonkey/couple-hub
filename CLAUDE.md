@@ -35,7 +35,7 @@ missing yourself. Check first, install only what's missing, and tell him in one 
 - Parser tests: `npm test` (runs `node backend/tests/nbeSmsParser.test.js`)
 - Front end: `cd frontend && npm run dev` / `npm run build`
 - Back end: `cd backend && npx clasp push` then
-  `npx clasp deploy -i <DEPLOYMENT_ID> -d "<note>"` — always redeploy to the **same deployment
+  `npx clasp redeploy <DEPLOYMENT_ID> -d "<note>"` (clasp v3; id in `docs/SETUP.md`) — always redeploy to the **same deployment
   id** so the web app URL never changes (her Shortcut and the front end depend on it).
 
 ## Rules
