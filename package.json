@@ -1,0 +1,12 @@
+{
+  "name": "our-hub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private couple hub: notes, memories, budget with bank SMS, reading and TV trackers, to-do",
+  "scripts": {
+    "test": "node backend/tests/nbeSmsParser.test.js && node backend/tests/core.test.js"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1"
+  }
+}
