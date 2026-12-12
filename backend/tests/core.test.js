@@ -11,6 +11,16 @@ check('every table has the common columns first', () => {
   }
 });
 
+check('tables match the spec and every editable field is a real column', () => {
+  assert.strictEqual(Object.keys(core.TABLES).length, 20); // SPEC §6
+  assert.ok(core.TABLES.Transactions.includes('direction') && core.TABLES.Transactions.includes('dedupeKey'));
+  assert.ok(core.TABLES.Categories.includes('system'));
+  for (const [table, fields] of Object.entries(core.WRITABLE)) {
+    for (const f of fields) assert.ok(core.TABLES[table].includes(f), table + '.' + f);
+  }
+  for (const t of core.SYNC_TABLES) assert.ok(core.TABLES[t], t);
+});
+
 check('both can write shared tables', () => {
   for (const u of ['faris', 'her']) for (const t of ['Notes', 'Dates', 'Letters', 'Moods']) {
     assert.ok(core.canWrite(u, t, 'write'), u + ' ' + t);
@@ -170,6 +180,59 @@ check('todos: her tasks, defaults, and checks', () => {
   assert.throws(() => core.buildUpsert('faris', 'Todos', null, { text: 'x' }), /forbidden/);
   assert.ok(!core.canRemove('faris', 'Todos', td));
   assert.ok(core.canRemove('her', 'Todos', td));
+});
+
+check('default categories: 12 envelopes + 2 system ones', () => {
+  const rows = core.defaultCategoryRows();
+  assert.strictEqual(rows.length, 14);
+  assert.deepStrictEqual(rows.filter(r => r.system).map(r => r.name), ['Cash to sort', 'Bank fees']);
+  // names the SMS parser suggests must exist
+  for (const n of ['Food & Drinks', 'Health', 'Phone & Internet', 'Cash to sort']) assert.ok(rows.some(r => r.name === n), n);
+});
+
+check('system categories cannot be renamed, archived or deleted', () => {
+  const sys = { id: 'cat0000001', name: 'Bank fees', system: true, archived: false, deleted: false };
+  const r = core.buildUpsert('her', 'Categories', sys, { name: 'Fees!', archived: true, emoji: '💸' });
+  assert.strictEqual(r.name, 'Bank fees');
+  assert.strictEqual(r.archived, false);
+  assert.strictEqual(r.emoji, '💸');
+  assert.ok(!core.canRemove('her', 'Categories', sys));
+  const mine = core.buildUpsert('her', 'Categories', null, { name: 'Pets', emoji: '🐱', color: 'red', system: true });
+  assert.strictEqual(mine.system, false);
+  assert.strictEqual(mine.color, '#e2e2e2');
+});
+
+check('money amounts: positive, 2 decimals', () => {
+  const tx = core.buildUpsert('her', 'Transactions', null, { amount: '120.456', date: '2026-12-12', categoryId: 'c1', source: 'sms', kind: 'atm' });
+  assert.strictEqual(tx.amount, 120.46);
+  assert.strictEqual(tx.source, 'manual');
+  assert.strictEqual(tx.kind, 'manual');
+  assert.strictEqual(tx.direction, 'out');
+  for (const amount of [0, -5, 'abc', 1e9]) {
+    assert.throws(() => core.buildUpsert('her', 'Transactions', null, { amount, date: '2026-12-12' }), /bad_input/, String(amount));
+  }
+  assert.strictEqual(core.buildUpsert('her', 'Budgets', null, { month: '2026-12', categoryId: 'c1', limit: 0 }).limit, 0);
+  assert.throws(() => core.buildUpsert('her', 'Income', null, { month: '2026-12-01', amount: 100 }), /bad_input/);
+  assert.throws(() => core.buildUpsert('faris', 'Transactions', null, { amount: 5, date: '2026-12-12' }), /forbidden/);
+});
+
+check('one limit per category per month', () => {
+  const rows = [
+    { id: 'b1', month: '2026-12', categoryId: 'c1', deleted: false },
+    { id: 'b2', month: '2026-11', categoryId: 'c1', deleted: false },
+  ];
+  assert.strictEqual(core.findNaturalMatch('Budgets', rows, 'her', { month: '2026-12', categoryId: 'c1' }).id, 'b1');
+  assert.strictEqual(core.findNaturalMatch('Budgets', rows, 'her', { month: '2026-12', categoryId: 'c2' }), null);
+  assert.strictEqual(core.findNaturalMatch('Notes', rows, 'her', {}), null);
+});
+
+check("new month copies the latest earlier month's limits", () => {
+  const b = (month, categoryId, limit, deleted = false) => ({ month, categoryId, limit, deleted });
+  const budgets = [b('2026-10', 'food', 1000), b('2026-11', 'food', 1500), b('2026-11', 'gifts', 300), b('2026-11', 'old', 50, true), b('2026-12', 'gifts', 400)];
+  assert.deepStrictEqual(core.budgetsToCopy(budgets, '2026-12'), [{ month: '2026-12', categoryId: 'food', limit: 1500 }]);
+  assert.deepStrictEqual(core.budgetsToCopy(budgets, '2026-10'), []);
+  // skipping a month copies from the last one that had limits
+  assert.strictEqual(core.budgetsToCopy(budgets, '2027-02').length, 1);
 });
 
 console.log('\n' + passed + ' checks passed');

@@ -7,8 +7,10 @@ import Avatar from '../components/Avatar'
 import MoodPicker from '../components/MoodPicker'
 import { Confetti } from '../components/Burst'
 import NoteCard from '../components/NoteCard'
+import { useMoney } from '../useMoney'
+import { alerts, formatEGP } from '../money'
 
-export default function Home({ onOpenCalendar, onOpenUs, onLogout }: { onOpenCalendar: () => void; onOpenUs: () => void; onLogout: () => void }) {
+export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onLogout }: { onOpenCalendar: () => void; onOpenUs: () => void; onOpenMoney: () => void; onLogout: () => void }) {
   const { session, data, names, startDate, save } = useStore()
   const me = session.user
   const partner = partnerOf(me)
@@ -24,6 +26,9 @@ export default function Home({ onOpenCalendar, onOpenUs, onLogout }: { onOpenCal
   const newestFromPartner = Object.values(data.Notes)
     .filter((n) => n.author === partner)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+
+  const { summary } = useMoney(today.slice(0, 7))
+  const budgetAlerts = alerts(summary)
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches
 
@@ -78,6 +83,19 @@ export default function Home({ onOpenCalendar, onOpenUs, onLogout }: { onOpenCal
           </>
         )}
       </section>
+
+      {(summary.budgeted > 0 || summary.spent > 0) && (
+        <section className="card budget-glance" onClick={onOpenMoney}>
+          <div className="muted small">{me === 'her' ? t.money.left : t.money.atAGlance(nameOf('her', names))}</div>
+          <div className={summary.left >= 0 ? 'money-mid' : 'money-mid over'}>
+            {summary.left >= 0 ? formatEGP(summary.left) : `${t.money.over} ${formatEGP(-summary.left)}`}
+          </div>
+          {me === 'faris' && <div className="muted small">{t.money.spent}: {formatEGP(summary.spent)} / {formatEGP(summary.budgeted)}</div>}
+          {budgetAlerts.map((w) => (
+            <div key={w.category.id} className={`alert ${w.level}`}>{t.money.alert(w.category.emoji, w.category.name, Math.round(w.pct * 100))}</div>
+          ))}
+        </section>
+      )}
 
       <h2 className="section-title">{t.home.newestFrom(nameOf(partner, names))}</h2>
       {newestFromPartner

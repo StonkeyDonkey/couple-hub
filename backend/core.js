@@ -62,6 +62,39 @@ function canWrite(user, table, action) {
   return false;
 }
 
+// ---------- money ----------
+var DEFAULT_CATEGORIES = [
+  ['Food & Drinks', '🍔', '#ffadad'], ['Groceries', '🛒', '#ffd6a5'], ['Transport', '🚕', '#fdffb6'],
+  ['Health', '💊', '#caffbf'], ['Phone & Internet', '📱', '#9bf6ff'], ['Shopping', '🛍️', '#a0c4ff'],
+  ['Subscriptions', '🔁', '#bdb2ff'], ['Personal care', '💅', '#ffc6ff'], ['Gifts', '🎁', '#ffb3c8'],
+  ['Going out', '🎉', '#f7c6d4'], ['Education', '📚', '#b5ead7'], ['Other', '✨', '#e2e2e2']
+];
+var SYSTEM_CATEGORIES = [['Cash to sort', '💵', '#d8f3dc'], ['Bank fees', '🏦', '#dee2e6']];
+
+/** Rows to create when the Categories tab is empty. */
+function defaultCategoryRows() {
+  var rows = DEFAULT_CATEGORIES.map(function (c, i) {
+    return { name: c[0], emoji: c[1], color: c[2], sortOrder: i + 1, system: false, archived: false };
+  });
+  return rows.concat(SYSTEM_CATEGORIES.map(function (c, i) {
+    return { name: c[0], emoji: c[1], color: c[2], sortOrder: 100 + i, system: true, archived: false };
+  }));
+}
+
+/**
+ * "New month copies last month's limits": the limits of the latest earlier month that has
+ * any, for categories not set yet in `month`.
+ */
+function budgetsToCopy(budgets, month) {
+  var live = budgets.filter(function (b) { return !b.deleted; });
+  var earlier = live.map(function (b) { return b.month; }).filter(function (m) { return m < month; }).sort();
+  if (!earlier.length) return [];
+  var from = earlier[earlier.length - 1];
+  var already = live.filter(function (b) { return b.month === month; }).map(function (b) { return b.categoryId; });
+  return live.filter(function (b) { return b.month === from && already.indexOf(b.categoryId) < 0; })
+    .map(function (b) { return { month: month, categoryId: b.categoryId, limit: b.limit }; });
+}
+
 // ---------- PIN attempts ----------
 var MAX_PIN_TRIES = 5;
 var LOCK_MINUTES = 15;
@@ -171,7 +204,7 @@ function parseJson(v, fallback) {
 
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
-var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos'];
+var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions'];
 
 function changedSince(rows, since) {
   if (!since) return rows.filter(function (r) { return !r.deleted; });
@@ -187,13 +220,29 @@ var WRITABLE = {
   Notes: ['type', 'text', 'sticker', 'photoId', 'memoryDate', 'pinned'],
   Moods: ['date', 'mood', 'note'],
   Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind'],
-  Todos: ['text', 'list', 'due', 'priority', 'done', 'doneAt']
+  Todos: ['text', 'list', 'due', 'priority', 'done', 'doneAt'],
+  Categories: ['name', 'emoji', 'color', 'sortOrder', 'archived'],
+  Budgets: ['month', 'categoryId', 'limit'],
+  Income: ['month', 'amount', 'source', 'note'],
+  // source/kind/direction are set by the server for manual entries (bank SMS comes in phase 4)
+  Transactions: ['amount', 'date', 'time', 'merchant', 'categoryId', 'note']
 };
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
 var MOODS = ['happy', 'loved', 'excited', 'tired', 'stressed', 'sad', 'sick'];
 var REACTIONS = ['❤️', '🥹', '😂', '🥰'];
 
 function apiErr(code) { var e = new Error(code); e.code = code; return e; }
+
+/**
+ * Tables where a second save for the same thing must update the first row, not add one:
+ * one mood per person per day, one limit per category per month.
+ */
+function findNaturalMatch(table, rows, user, input) {
+  var live = rows.filter(function (r) { return !r.deleted; });
+  if (table === 'Moods') return live.filter(function (r) { return r.user === user && r.date === input.date; })[0] || null;
+  if (table === 'Budgets') return live.filter(function (r) { return r.month === input.month && r.categoryId === input.categoryId; })[0] || null;
+  return null;
+}
 
 function isValidId(id) { return /^[A-Za-z0-9_-]{8,32}$/.test(String(id || '')); }
 
@@ -214,8 +263,18 @@ function buildUpsert(user, table, existing, input) {
     fields = table === 'Notes' ? ['pinned'] : [];
     if (!fields.length) throw apiErr('forbidden');
   }
+  if (table === 'Categories' && existing && existing.system) {
+    // Cash to sort and Bank fees are needed by the bank-SMS pipeline: no renaming or archiving.
+    fields = ['emoji', 'color', 'sortOrder'];
+  }
   fields.forEach(function (f) { if (f in input) row[f] = input[f]; });
   if (!existing && owner) row[owner] = user;
+  if (table === 'Transactions' && !existing) {
+    row.source = 'manual';
+    row.kind = 'manual';
+    row.direction = 'out';
+  }
+  if (table === 'Categories' && !existing) row.system = false;
   validateRow(table, row);
   return row;
 }
@@ -245,14 +304,48 @@ function validateRow(table, row) {
     row.done = !!row.done;
     row.doneAt = row.done ? String(row.doneAt || '').slice(0, 30) : '';
   }
+  if (table === 'Categories') {
+    row.name = String(row.name || '').trim().slice(0, 40);
+    if (!row.name) throw apiErr('bad_input');
+    row.emoji = String(row.emoji || '').slice(0, 8);
+    row.color = /^#[0-9a-fA-F]{6}$/.test(row.color || '') ? row.color : '#e2e2e2';
+    row.sortOrder = Number(row.sortOrder) || 0;
+    row.archived = !!row.archived;
+  }
+  if (table === 'Budgets') {
+    if (!/^\d{4}-\d{2}$/.test(row.month || '') || !row.categoryId) throw apiErr('bad_input');
+    row.limit = toMoney(row.limit, true);
+  }
+  if (table === 'Income') {
+    if (!/^\d{4}-\d{2}$/.test(row.month || '')) throw apiErr('bad_input');
+    row.amount = toMoney(row.amount, false);
+    row.source = String(row.source || 'manual').slice(0, 30);
+    row.note = String(row.note || '').slice(0, 300);
+  }
+  if (table === 'Transactions') {
+    row.amount = toMoney(row.amount, false);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');
+    if (row.time && !/^\d{2}:\d{2}$/.test(row.time)) throw apiErr('bad_input');
+    row.merchant = String(row.merchant || '').slice(0, 80);
+    row.note = String(row.note || '').slice(0, 300);
+    row.categoryId = String(row.categoryId || '');
+  }
   if (table === 'Dates') {
     if (!String(row.title || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');
   }
 }
 
+/** EGP amount: a number with at most 2 decimals, positive (or zero when allowed). */
+function toMoney(v, allowZero) {
+  var n = Math.round(Number(v) * 100) / 100;
+  if (!isFinite(n) || n < 0 || (!allowZero && n === 0) || n > 100000000) throw apiErr('bad_input');
+  return n;
+}
+
 /** Only the owner can delete; shared tables without owner: anyone who can write. */
 function canRemove(user, table, existing) {
   if (!canWrite(user, table, 'write')) return false;
+  if (table === 'Categories') return false; // archive instead, so old transactions keep their category
   var owner = OWNER_FIELD[table];
   return !owner || existing[owner] === user;
 }
@@ -283,6 +376,7 @@ if (typeof module !== 'undefined') {
     publicNames: publicNames, DEFAULT_CONFIG: DEFAULT_CONFIG, MAX_PIN_TRIES: MAX_PIN_TRIES,
     decodeRow: decodeRow, isTrue: isTrue, encodeValue: encodeValue, changedSince: changedSince,
     buildUpsert: buildUpsert, canRemove: canRemove, toggleReaction: toggleReaction,
-    addComment: addComment, commentField: commentField, SYNC_TABLES: SYNC_TABLES
+    addComment: addComment, commentField: commentField, SYNC_TABLES: SYNC_TABLES, WRITABLE: WRITABLE,
+    findNaturalMatch: findNaturalMatch, defaultCategoryRows: defaultCategoryRows, budgetsToCopy: budgetsToCopy
   };
 }

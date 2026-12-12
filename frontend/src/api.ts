@@ -72,6 +72,7 @@ export function authed(token: string) {
     comment: <T>(table: string, id: string, text: string) => call<T>('comment', { table, id, text }, token),
     uploadPhoto: (base64: string, mime: string) => call<{ photoId: string }>('uploadPhoto', { base64, mime }, token),
     photo: (photoId: string) => call<{ mime: string; base64: string }>('photo', { photoId }, token),
+    copyBudgets: (month: string) => call<unknown[]>('copyBudgets', { month }, token),
   }
 }
 

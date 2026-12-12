@@ -101,6 +101,34 @@ check('to-do: she adds and ticks, Faris only reads', () => {
   assert.strictEqual(todos[0].priority, 'high');
 });
 
+check('money: default categories appear, she budgets, Faris reacts', () => {
+  const cats = post({ action: 'sync', token: her, since: '' }).data.rows.Categories;
+  assert.strictEqual(cats.length, 14);
+  // a second sync must not add them again
+  assert.strictEqual(post({ action: 'sync', token: her, since: '' }).data.rows.Categories.length, 14);
+  const food = cats.find(c => c.name === 'Food & Drinks').id;
+  post({ action: 'upsert', token: her, table: 'Budgets', row: { month: '2026-11', categoryId: food, limit: 2000 } });
+  const again = post({ action: 'upsert', token: her, table: 'Budgets', row: { month: '2026-11', categoryId: food, limit: 2500 } }).data;
+  assert.strictEqual(again.limit, 2500);
+  assert.strictEqual(gs._sheets.Budgets._rows().length, 2); // header + one row
+  const copied = post({ action: 'copyBudgets', token: her, month: '2026-12' }).data;
+  assert.deepStrictEqual(copied.map(b => [b.month, b.limit]), [['2026-12', 2500]]);
+  assert.strictEqual(post({ action: 'copyBudgets', token: her, month: '2026-12' }).data.length, 0);
+  assert.strictEqual(post({ action: 'copyBudgets', token: faris, month: '2027-01' }).error, 'forbidden');
+
+  assert.ok(post({ action: 'upsert', token: her, table: 'Income', row: { month: '2026-12', amount: 8000, source: 'Salary' } }).ok);
+  const tx = post({ action: 'upsert', token: her, table: 'Transactions', row: { amount: 85.5, date: '2026-12-12', categoryId: food, note: 'koshary' } }).data;
+  assert.strictEqual(tx.source, 'manual');
+  // read back through sync, not just the upsert reply
+  const synced = post({ action: 'sync', token: faris, since: '' }).data.rows.Transactions.find(x => x.id === tx.id);
+  assert.strictEqual(synced.direction, 'out');
+  assert.strictEqual(synced.kind, 'manual');
+  assert.deepStrictEqual(post({ action: 'react', token: faris, table: 'Transactions', id: tx.id, emoji: '❤️' }).data.reactions, { faris: '❤️' });
+  assert.strictEqual(post({ action: 'comment', token: faris, table: 'Transactions', id: tx.id, text: 'enjoy' }).data.comments.length, 1);
+  assert.strictEqual(post({ action: 'upsert', token: faris, table: 'Transactions', row: { id: tx.id, amount: 1 } }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'remove', token: her, table: 'Categories', id: food }).error, 'forbidden');
+});
+
 check('logout ends the session', () => {
   post({ action: 'logout', token: faris });
   assert.strictEqual(post({ action: 'me', token: faris }).error, 'unauthorized');

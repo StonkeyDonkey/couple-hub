@@ -38,6 +38,7 @@ function route_(req) {
     case 'comment': return comment_(user, req.table, req.id, req.text);
     case 'uploadPhoto': return uploadPhoto_(user, req.base64, req.mime);
     case 'photo': return photo_(req.photoId);
+    case 'copyBudgets': return copyBudgets_(user, req.month);
     default: throw apiError_('unknown_action');
   }
 }
@@ -45,6 +46,7 @@ function route_(req) {
 // ---------- data actions ----------
 
 function sync_(user, req) {
+  ensureDefaultCategories_();
   var now = nowIso_(); // taken before reading, so nothing written meanwhile is missed next time
   var rows = {};
   SYNC_TABLES.forEach(function (t) {
@@ -63,10 +65,7 @@ function upsert_(user, table, input) {
     if (!input) throw apiError_('bad_input');
     var rows = readRows_(table, true);
     var existing = input.id ? findById_(rows, input.id) : null;
-    if (table === 'Moods' && !existing) {
-      // One mood per person per day: picking again replaces today's mood.
-      existing = rows.filter(function (r) { return r.user === user && r.date === input.date && !r.deleted; })[0] || null;
-    }
+    if (!existing) existing = findNaturalMatch(table, rows, user, input);
     var row = buildUpsert(user, table, existing, input);
     return stripRowIndex_(saveRow_(table, row, existing));
   });
@@ -101,6 +100,24 @@ function comment_(user, table, id, text) {
     var row = Object.assign({}, existing);
     row[field] = addComment(existing[field], user, text, newId_(), nowIso_());
     return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+/** Fills the Categories tab with the default envelopes the first time it is needed. */
+function ensureDefaultCategories_() {
+  if (readRows_('Categories').length) return;
+  withLock_(function () {
+    if (readRows_('Categories', true).length) return;
+    defaultCategoryRows().forEach(function (r) { saveRow_('Categories', r, null); });
+  });
+}
+
+function copyBudgets_(user, month) {
+  if (!canWrite(user, 'Budgets', 'write') || !/^\d{4}-\d{2}$/.test(month || '')) throw apiError_('forbidden');
+  return withLock_(function () {
+    return budgetsToCopy(readRows_('Budgets', true), month).map(function (b) {
+      return stripRowIndex_(saveRow_('Budgets', buildUpsert(user, 'Budgets', null, b), null));
+    });
   });
 }
 

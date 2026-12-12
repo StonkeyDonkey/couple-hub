@@ -28,7 +28,20 @@ export type Priority = 'low' | 'normal' | 'high'
 
 export type Todo = Base & { text: string; list: string; due: string; priority: Priority; done: boolean; doneAt: string }
 
-export type Tables = { Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo }
+export type Category = Base & { name: string; emoji: string; color: string; sortOrder: number; system: boolean; archived: boolean }
+export type Budget = Base & { month: string; categoryId: string; limit: number }
+export type Income = Base & { month: string; amount: number; source: string; note: string; transactionId: string }
+export type Transaction = Base & {
+  dedupeKey: string; source: string; kind: string; direction: 'in' | 'out'; amount: number; date: string; time: string
+  merchant: string; counterparty: string; counterpartyDisplay: string; categoryId: string; note: string
+  cardLast4: string; reference: string; balanceAfter: number | null; hiddenFee: number | null
+  maybeCash: boolean; needsReview: boolean; parentId: string; reactions: Reactions; comments: Comment[]; raw: string
+}
+
+export type Tables = {
+  Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo
+  Categories: Category; Budgets: Budget; Income: Income; Transactions: Transaction
+}
 export type TableName = keyof Tables
 
 export const REACTIONS = ['❤️', '🥹', '😂', '🥰']

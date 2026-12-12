@@ -323,3 +323,64 @@ h1, h2 { margin: 0 0 12px; font-weight: 800; }
 .task.is-done .task-text { text-decoration: line-through; color: var(--muted); }
 .fold { background: none; font-weight: 800; color: var(--muted); padding: 0; margin-top: 16px; }
 .task-list.done { margin-top: 6px; }
+
+/* ---------- money ---------- */
+.tiny { font-size: 11px; }
+.sub-title { font-size: 16px; margin: 18px 0 4px; }
+.money-summary { text-align: center; }
+.money-big { font-size: 34px; font-weight: 900; color: var(--rose); line-height: 1.15; }
+.money-big.over, .money-mid.over { color: #d64545; }
+.money-mid { font-size: 26px; font-weight: 900; color: var(--rose); }
+.money-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.stat { display: flex; flex-direction: column; align-items: center; background: var(--blush); border-radius: 14px; padding: 8px 4px; min-height: 52px; justify-content: center; }
+.stat strong { font-size: 15px; }
+.stat.over strong { color: #d64545; }
+.money-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 4px; }
+.money-actions button { flex: 1 1 auto; }
+.alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.alert { border-radius: 12px; padding: 8px 12px; font-weight: 800; font-size: 14px; margin-top: 6px; }
+.alert.warn { background: #fff1d6; color: #8a5a00; }
+.alert.over { background: #ffe0e0; color: #a12020; }
+.budget-glance { cursor: pointer; }
+
+.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ring-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--cream); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 4px;
+}
+.ring-card.active { outline: 2px solid var(--rose); }
+.ring { position: relative; }
+.ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.ring-name { font-weight: 800; font-size: 12px; text-align: center; line-height: 1.2; }
+.ring-left { font-size: 11px; font-weight: 800; }
+.ring-left.ok { color: #2f8a52; }
+.ring-left.warn { color: #a86b00; }
+.ring-left.over { color: #c03030; }
+
+.tx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tx-row { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--cream); border-radius: 14px; padding: 8px 10px; text-align: left; box-shadow: var(--shadow); }
+.tx-main { display: flex; flex-direction: column; min-width: 0; }
+.tx-title { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-amt { font-weight: 900; white-space: nowrap; }
+.tx-amt.in { color: #2f8a52; }
+.cat-dot { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+
+.cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cat-choice { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px; background: color-mix(in srgb, var(--cat) 35%, white); min-height: 58px; }
+.cat-choice.picked { background: var(--cat); outline: 2px solid var(--rose); }
+.cat-emoji { font-size: 20px; }
+.cat-name { font-size: 11px; font-weight: 800; text-align: center; line-height: 1.15; }
+.amount-input { font-size: 26px; font-weight: 900; text-align: center; }
+.limit-input { max-width: 110px; flex: 0 0 110px; text-align: right; }
+.emoji-input { max-width: 90px; font-size: 22px; text-align: center; }
+.plain-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.list-line { display: flex; align-items: center; gap: 10px; min-height: var(--tap); }
+.list-line.as-button { width: 100%; background: var(--blush); border-radius: 12px; padding: 4px 10px; text-align: left; }
+.list-line.archived { opacity: 0.55; }
+.color-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.color-dot { width: 44px; height: 44px; border-radius: 50%; }
+.color-dot.picked { outline: 3px solid var(--rose); outline-offset: 2px; }
+.tx-view { text-align: center; display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.tx-amount { font-size: 32px; font-weight: 900; color: var(--rose); }
+.tx-thread { margin-top: 18px; }
+.section-title .link-button { font-size: 14px; }
