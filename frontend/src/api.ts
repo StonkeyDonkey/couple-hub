@@ -86,7 +86,7 @@ export function authed(token: string) {
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
     notify: () => call<{ sent: boolean; tooSoon?: boolean; code?: number }>('notify', {}, token),
     notifySettings: () => call<{ topic: string; server: string }>('notifySettings', {}, token),
-    testNotify: () => call<{ sent: boolean; code?: number }>('testNotify', {}, token),
+    testNotify: () => call<{ sent: boolean; code?: number; detail?: string; account?: string }>('testNotify', {}, token),
     openLetter: (id: string) => call<Letter>('openLetter', { id }, token),
     importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }

@@ -10,6 +10,7 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
   const [topic, setTopic] = useState('')
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [report, setReport] = useState('')
 
   useEffect(() => {
     api.notifySettings().then((s) => setTopic(s.topic)).catch(() => setFailed(true))
@@ -23,7 +24,12 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
     try {
       const r = await api.testNotify()
       showToast(r.sent ? t.notify.testSent : t.notify.failedCode(r.code ?? 0))
-    } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
+      setReport([`HTTP ${r.code ?? '?'}`, r.detail, `Account: ${r.account ?? '?'}`].filter(Boolean).join('\n'))
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      showToast(`${t.notify.failed} (${msg})`)
+      setReport(msg)
+    }
   }
 
   return (
@@ -37,6 +43,7 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
       <button className="secondary-button wide" onClick={copy} disabled={!topic}>{copied ? t.notify.copied : t.notify.copy}</button>
       <ol className="steps" start={3}><li>{t.notify.step3}</li></ol>
       <button className="primary-button wide" onClick={test} disabled={!topic}>🔔 {t.notify.test}</button>
+      {report && <><p className="muted small">{t.notify.report}</p><pre className="topic-box notify-report">{report}</pre></>}
       <p className="muted small">{t.notify.privacy}</p>
     </Sheet>
   )

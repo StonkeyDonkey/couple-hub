@@ -61,7 +61,7 @@ function route_(req) {
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user);
     case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
-    case 'testNotify': { var r = sendNotification_(user, 'test', user); return { sent: r.ok, code: r.code }; }
+    case 'testNotify': return testNotify_(user);
     default: throw apiError_('unknown_action');
   }
 }
@@ -162,7 +162,7 @@ function ntfyTopic_(user) {
  * ntfy account (NTFY_TOKEN in Script Properties) makes the limits ours alone.
  */
 function sendNotification_(to, kind, from) {
-  var code = 0;
+  var code = 0, detail = '';
   try {
     var n = buildNotification(kind, from, publicNames(getConfig_()));
     var opts = {
@@ -170,16 +170,43 @@ function sendNotification_(to, kind, from) {
       payload: JSON.stringify({ topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL })
     };
     var token = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN');
-    if (token) opts.headers = { Authorization: 'Bearer ' + token };
+    if (token) opts.headers = { Authorization: 'Bearer ' + token.trim() };
     for (var attempt = 0; attempt < 2; attempt++) {
       if (attempt) Utilities.sleep(1500);
-      try { code = UrlFetchApp.fetch(NTFY_SERVER + '/', opts).getResponseCode(); } catch (e) { code = 0; }
+      try {
+        var res = UrlFetchApp.fetch(NTFY_SERVER + '/', opts);
+        code = res.getResponseCode();
+        detail = code < 300 ? '' : String(res.getContentText()).slice(0, 300);
+      } catch (e) { code = 0; detail = String(e).slice(0, 300); }
       if (code >= 200 && code < 300) return { ok: true, code: code };
       if (code >= 400 && code < 500 && code !== 429) break; // our mistake: retrying won't help
     }
-  } catch (e) { /* fall through */ }
-  console.warn('ntfy failed: ' + kind + ' to ' + to + ' code ' + code);
-  return { ok: false, code: code };
+  } catch (e) { detail = String(e).slice(0, 300); }
+  console.warn('ntfy failed: ' + kind + ' to ' + to + ' code ' + code + ' ' + detail);
+  return { ok: false, code: code, detail: detail };
+}
+
+/**
+ * "Send me a test": sends a push and reports what ntfy said, plus whether our ntfy account
+ * token is in Script Properties and what ntfy.sh thinks of it. Never returns the token.
+ */
+function testNotify_(user) {
+  var r = sendNotification_(user, 'test', user);
+  var token = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN');
+  var account = 'no NTFY_TOKEN in Script Properties';
+  if (token) {
+    try {
+      var res = UrlFetchApp.fetch(NTFY_SERVER + '/v1/account', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token.trim() } });
+      if (res.getResponseCode() !== 200) account = 'token refused by ntfy (' + res.getResponseCode() + ')';
+      else {
+        var a = JSON.parse(res.getContentText());
+        var st = a.stats || {};
+        account = 'signed in as ' + (a.username || '?') + (a.tier ? ' (' + (a.tier.name || a.tier.code) + ')' : ' (free)') +
+          (st.messages_remaining !== undefined ? ', ' + st.messages_remaining + ' messages left today' : '');
+      }
+    } catch (e) { account = 'could not check the token'; }
+  }
+  return { sent: r.ok, code: r.code, detail: r.detail || '', account: account };
 }
 
 /** The "thinking of you" button: at most one every 30 seconds per person. */
@@ -190,7 +217,7 @@ function notify_(user) {
   cache.put(key, '1', 30);
   var r = sendNotification_(partnerOfUser(user), 'heart', user);
   if (!r.ok) cache.remove(key); // let her try again straight away
-  return { sent: r.ok, code: r.code };
+  return { sent: r.ok, code: r.code, detail: r.detail || '' };
 }
 
 // ---------- Read and Watch ----------

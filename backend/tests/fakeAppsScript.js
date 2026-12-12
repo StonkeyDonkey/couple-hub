@@ -71,11 +71,15 @@ function createContext() {
     // Open Library / TVmaze: answered from made-up fixtures, so tests and the mock server work offline.
     UrlFetchApp: {
       fetch(url, opts) {
+        if (url === 'https://ntfy.sh/v1/account') {
+          const ok = (opts.headers || {}).Authorization === 'Bearer tk_test';
+          return { getResponseCode: () => (ok ? 200 : 401), getContentText: () => JSON.stringify({ username: 'ourhub', stats: { messages_remaining: 249 } }) };
+        }
         if (url.startsWith('https://ntfy.sh')) {
           const code = (ctx._ntfyCodes && ctx._ntfyCodes.length) ? ctx._ntfyCodes.shift() : 200;
           ctx._ntfyAuth = (opts.headers || {}).Authorization;
           if (code === 200) ctx._ntfy = (ctx._ntfy || []).concat(JSON.parse(opts.payload));
-          return { getResponseCode: () => code, getContentText: () => '{}' };
+          return { getResponseCode: () => code, getContentText: () => (code === 200 ? '{}' : '{"code":42901,"error":"limit reached: too many requests"}') };
         }
         const fx = require('./fixtures/readWatch.js');
         const body = url.includes('openlibrary.org/search') ? fx.openLibrary

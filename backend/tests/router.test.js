@@ -310,17 +310,22 @@ check('notifications: heart, notes, letters; never the words; one heart per 30 s
   // ntfy busy once, then fine: retried and delivered
   const before = gs._ntfy.length;
   gs._ntfyCodes = [429, 200];
-  assert.deepStrictEqual(post({ action: 'testNotify', token: her }).data, { sent: true, code: 200 });
+  assert.deepStrictEqual(post({ action: 'testNotify', token: her }).data, { sent: true, code: 200, detail: '', account: 'no NTFY_TOKEN in Script Properties' });
   assert.strictEqual(gs._ntfy.length, before + 1);
   // ntfy refuses twice: the error code reaches the phone, and the heart can be tapped again at once
   gs._ntfyCodes = [429, 429];
-  assert.deepStrictEqual(post({ action: 'notify', token: her }).data, { sent: false, code: 429 });
+  const busy = post({ action: 'notify', token: her }).data;
+  assert.strictEqual(busy.sent, false); assert.strictEqual(busy.code, 429); assert.ok(busy.detail.includes('42901'));
   gs._ntfyCodes = [];
   assert.strictEqual(post({ action: 'notify', token: her }).data.sent, true);
   // with our own ntfy account the request is signed
-  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', 'tk_test');
-  post({ action: 'testNotify', token: her });
+  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', ' tk_test\n'); // pasted with stray spaces
+  const signed = post({ action: 'testNotify', token: her }).data;
   assert.strictEqual(gs._ntfyAuth, 'Bearer tk_test');
+  assert.strictEqual(signed.account, 'signed in as ourhub (free), 249 messages left today');
+  assert.ok(!JSON.stringify(signed).includes('tk_test')); // the token never goes to the phone
+  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', 'tk_wrong');
+  assert.strictEqual(post({ action: 'testNotify', token: her }).data.account, 'token refused by ntfy (401)');
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {
