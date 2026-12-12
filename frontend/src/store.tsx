@@ -154,14 +154,15 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   // Otherwise a quick delete (or untick) right after adding can reach the server before the add.
   const inOrder = useMemo(() => createQueue(), [])
 
-  const optimistic = useCallback(async <T extends Base>(table: TableName, id: string, local: T | null, request: () => Promise<T>, opts: { missingIsDone?: boolean } = {}) => {
+  const optimistic = useCallback(async <T extends Base>(table: TableName, id: string, local: T | null, request: () => Promise<T>, opts: { missingIsDone?: boolean; after?: string } = {}) => {
     const key = table + ':' + id
     const mine = (latest.current.get(key) || 0) + 1
     latest.current.set(key, mine)
     if (local) putRows(table, [local])
     const settle = () => { if (latest.current.get(key) === mine) latest.current.delete(key) }
     try {
-      const saved = await inOrder(key, request)
+      // A session/note/reflection waits for its book's or show's own changes to reach the server first.
+      const saved = await (opts.after ? inOrder(opts.after, () => inOrder(key, request)) : inOrder(key, request))
       remember(table, saved)
       // A newer change to this row is still on its way: keep showing that one.
       if (latest.current.get(key) === mine) putRows(table, [saved])
@@ -198,7 +199,10 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
       : table === 'Transactions' ? { source: 'manual', kind: 'manual', direction: 'out', reactions: {}, comments: [] }
       : table === 'Books' || table === 'Reflections' ? { reactions: {}, comments: [] } : {}
     const local = { ...(existing || { createdAt: now, deleted: false, ...owner }), ...row, id, updatedAt: now } as Tables[K]
-    const result = optimistic(table, id, local, () => api.upsert<Tables[K]>(table, { ...row, id }))
+    const parent = (local as unknown as { bookId?: string; showId?: string })
+    const after = table === 'ReadingSessions' || table === 'BookNotes' ? 'Books:' + parent.bookId
+      : table === 'Reflections' ? 'Shows:' + parent.showId : undefined
+    const result = optimistic(table, id, local, () => api.upsert<Tables[K]>(table, { ...row, id }), { after })
     if (table === 'Moods') {
       // One mood per person per day: drop any other copy for that day (on screen and after saving).
       const dropOthers = (keepId: string) => {

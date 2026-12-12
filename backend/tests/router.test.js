@@ -237,6 +237,12 @@ check('Watch: search, import a show with episodes, tick, reflect', () => {
   assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Told you!' }).data.comments.length, 1);
 });
 
+check('no sessions, notes or reflections for a book or show the server does not have', () => {
+  assert.strictEqual(post({ action: 'upsert', token: her, table: 'ReadingSessions', row: { bookId: 'ghost12345', date: '2026-12-12', minutes: 5 } }).error, 'not_found');
+  assert.strictEqual(post({ action: 'upsert', token: her, table: 'BookNotes', row: { bookId: 'ghost12345', kind: 'note', text: 'x' } }).error, 'not_found');
+  assert.strictEqual(post({ action: 'upsert', token: her, table: 'Reflections', row: { showId: 'ghost12345', scope: 'show', text: 'x' } }).error, 'not_found');
+});
+
 check('errors say where they came from', () => {
   const res = post({ action: 'upsert', token: her, table: 'Books', row: { title: 'x', shelf: 'nope' } });
   assert.strictEqual(res.error, 'bad_input');

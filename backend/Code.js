@@ -86,6 +86,12 @@ function upsert_(user, table, input) {
     var existing = input.id ? findById_(rows, input.id) : null;
     if (!existing) existing = findNaturalMatch(table, rows, user, input);
     var row = buildUpsert(user, table, existing, input);
+    // A session, note or reflection must belong to a book or show the server really has.
+    var parent = PARENT_OF[table];
+    if (parent && !existing) {
+      var p = findById_(readRows_(parent.table, true), row[parent.field]);
+      if (!p || p.deleted) throw apiError_('not_found');
+    }
     return stripRowIndex_(saveRow_(table, row, existing));
   });
 }

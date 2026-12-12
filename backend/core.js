@@ -435,6 +435,11 @@ var WRITABLE = {
   Reflections: ['showId', 'scope', 'season', 'number', 'text', 'rating', 'emoji']
 };
 var SHELVES = ['reading', 'want', 'finished'];
+var PARENT_OF = {
+  ReadingSessions: { table: 'Books', field: 'bookId' },
+  BookNotes: { table: 'Books', field: 'bookId' },
+  Reflections: { table: 'Shows', field: 'showId' }
+};
 var SHOW_STATUSES = ['watching', 'paused', 'finished', 'dropped'];
 var REFLECTION_SCOPES = ['episode', 'season', 'show'];
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
@@ -726,6 +731,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }
