@@ -157,4 +157,19 @@ check('replies: trimmed text, empty refused', () => {
   assert.strictEqual(core.commentField('Books'), 'comments');
 });
 
+check('todos: her tasks, defaults, and checks', () => {
+  const td = core.buildUpsert('her', 'Todos', null, { text: ' Buy flowers ', due: '2026-12-20' });
+  assert.strictEqual(td.text, 'Buy flowers');
+  assert.strictEqual(td.priority, 'normal');
+  assert.strictEqual(td.done, false);
+  assert.throws(() => core.buildUpsert('her', 'Todos', null, { text: '' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Todos', null, { text: 'x', priority: 'urgent' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Todos', null, { text: 'x', due: 'tomorrow' }), /bad_input/);
+  const undone = core.buildUpsert('her', 'Todos', Object.assign({}, td, { done: true, doneAt: 'x' }), { done: false });
+  assert.strictEqual(undone.doneAt, '');
+  assert.throws(() => core.buildUpsert('faris', 'Todos', null, { text: 'x' }), /forbidden/);
+  assert.ok(!core.canRemove('faris', 'Todos', td));
+  assert.ok(core.canRemove('her', 'Todos', td));
+});
+
 console.log('\n' + passed + ' checks passed');

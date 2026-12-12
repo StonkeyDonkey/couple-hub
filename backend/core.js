@@ -171,7 +171,7 @@ function parseJson(v, fallback) {
 
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
-var SYNC_TABLES = ['Notes', 'Moods', 'Dates'];
+var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos'];
 
 function changedSince(rows, since) {
   if (!since) return rows.filter(function (r) { return !r.deleted; });
@@ -186,7 +186,8 @@ function changedSince(rows, since) {
 var WRITABLE = {
   Notes: ['type', 'text', 'sticker', 'photoId', 'memoryDate', 'pinned'],
   Moods: ['date', 'mood', 'note'],
-  Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind']
+  Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind'],
+  Todos: ['text', 'list', 'due', 'priority', 'done', 'doneAt']
 };
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
 var MOODS = ['happy', 'loved', 'excited', 'tired', 'stressed', 'sad', 'sick'];
@@ -232,6 +233,17 @@ function validateRow(table, row) {
   if (table === 'Moods') {
     if (MOODS.indexOf(row.mood) < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');
     row.note = String(row.note || '').slice(0, 300);
+  }
+  if (table === 'Todos') {
+    row.text = String(row.text || '').trim().slice(0, 500);
+    if (!row.text) throw apiErr('bad_input');
+    row.list = String(row.list || '').trim().slice(0, 40);
+    row.due = row.due || '';
+    if (row.due && !/^\d{4}-\d{2}-\d{2}$/.test(row.due)) throw apiErr('bad_input');
+    row.priority = row.priority || 'normal';
+    if (['low', 'normal', 'high'].indexOf(row.priority) < 0) throw apiErr('bad_input');
+    row.done = !!row.done;
+    row.doneAt = row.done ? String(row.doneAt || '').slice(0, 30) : '';
   }
   if (table === 'Dates') {
     if (!String(row.title || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');

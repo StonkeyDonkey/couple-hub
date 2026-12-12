@@ -24,7 +24,11 @@ export type Mood = Base & { user: User; date: string; mood: MoodName; note: stri
 
 export type DateRow = Base & { title: string; date: string; emoji: string; repeatsYearly: boolean; kind: string }
 
-export type Tables = { Notes: Note; Moods: Mood; Dates: DateRow }
+export type Priority = 'low' | 'normal' | 'high'
+
+export type Todo = Base & { text: string; list: string; due: string; priority: Priority; done: boolean; doneAt: string }
+
+export type Tables = { Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo }
 export type TableName = keyof Tables
 
 export const REACTIONS = ['❤️', '🥹', '😂', '🥰']

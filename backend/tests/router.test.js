@@ -88,6 +88,19 @@ check('delete hides the note in the next sync', () => {
   assert.ok(!fresh.rows.Notes.some((n) => n.id === noteId));
 });
 
+check('to-do: she adds and ticks, Faris only reads', () => {
+  const add = post({ action: 'upsert', token: her, table: 'Todos', row: { id: 'todo000001', text: 'Study cardio', list: 'Study', priority: 'high' } });
+  assert.ok(add.ok, JSON.stringify(add));
+  const done = post({ action: 'upsert', token: her, table: 'Todos', row: { id: 'todo000001', done: true, doneAt: '2026-12-12T10:00:00+02:00' } }).data;
+  assert.strictEqual(done.done, true);
+  assert.strictEqual(done.text, 'Study cardio');
+  assert.strictEqual(post({ action: 'upsert', token: faris, table: 'Todos', row: { text: 'sneaky' } }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'remove', token: faris, table: 'Todos', id: 'todo000001' }).error, 'forbidden');
+  const todos = post({ action: 'sync', token: faris, since: '' }).data.rows.Todos;
+  assert.strictEqual(todos.length, 1);
+  assert.strictEqual(todos[0].priority, 'high');
+});
+
 check('logout ends the session', () => {
   post({ action: 'logout', token: faris });
   assert.strictEqual(post({ action: 'me', token: faris }).error, 'unauthorized');

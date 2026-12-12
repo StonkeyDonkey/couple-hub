@@ -9,7 +9,7 @@ import { t } from './strings'
 type Data = { [K in TableName]: Record<string, Tables[K]> }
 type Saved = { since: string; data: Data; startDate: string; names: Names | null }
 
-const EMPTY: Data = { Notes: {}, Moods: {}, Dates: {} }
+const EMPTY: Data = { Notes: {}, Moods: {}, Dates: {}, Todos: {} }
 const POLL_MS = 30_000
 
 type Store = {
@@ -146,8 +146,8 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
     const id = row.id || newId()
     const existing = dataRef.current[table][id] as Tables[K] | undefined
     const now = new Date().toISOString()
-    const ownerField = table === 'Moods' ? 'user' : 'author'
-    const local = { ...(existing || { createdAt: now, deleted: false, reactions: {}, replies: [], [ownerField]: session.user }), ...row, id, updatedAt: now } as Tables[K]
+    const owner = table === 'Moods' ? { user: session.user } : table === 'Notes' ? { author: session.user, reactions: {}, replies: [] } : {}
+    const local = { ...(existing || { createdAt: now, deleted: false, ...owner }), ...row, id, updatedAt: now } as Tables[K]
     const result = optimistic(table, id, local, () => api.upsert<Tables[K]>(table, { ...row, id }))
     if (table === 'Moods') {
       // One mood per person per day: drop any other copy for that day (on screen and after saving).

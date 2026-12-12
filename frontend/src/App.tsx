@@ -6,6 +6,7 @@ import Login from './screens/Login'
 import Home from './screens/Home'
 import Us from './screens/Us'
 import MoodCalendar from './screens/MoodCalendar'
+import Todos from './screens/Todos'
 import TabBar, { type Tab } from './components/TabBar'
 import { t } from './strings'
 
@@ -57,6 +58,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   if (tab === 'home' && calendar) screen = <MoodCalendar onBack={() => setCalendar(false)} />
   else if (tab === 'home') screen = <Home onOpenCalendar={() => { setCalendar(true); window.scrollTo(0, 0) }} onOpenUs={() => changeTab('us')} onLogout={onLogout} />
   else if (tab === 'us') screen = <Us />
+  // Faris sees her to-do under "Her" (read-only); she has it as her own tab.
+  else if (tab === 'todo' || tab === 'her') screen = <Todos />
   else screen = <p className="soon">{t.comingSoon}</p>
 
   return (
