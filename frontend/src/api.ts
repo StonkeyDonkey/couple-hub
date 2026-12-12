@@ -73,6 +73,12 @@ export function authed(token: string) {
     uploadPhoto: (base64: string, mime: string) => call<{ photoId: string }>('uploadPhoto', { base64, mime }, token),
     photo: (photoId: string) => call<{ mime: string; base64: string }>('photo', { photoId }, token),
     copyBudgets: (month: string) => call<unknown[]>('copyBudgets', { month }, token),
+    pasteSms: (text: string) => call<{ status: 'saved' | 'duplicate' | 'unparsed'; id?: string; needsReview?: boolean }>('pasteSms', { text }, token),
+    review: (id: string, as: 'cash' | 'keepCash' | 'categorize', categoryId?: string, makeRule?: boolean) =>
+      call<unknown[]>('review', { id, as, categoryId, makeRule }, token),
+    splitCash: (transactionId: string, parts: { categoryId: string; amount: number; note?: string }[]) =>
+      call<unknown[]>('splitCash', { transactionId, parts }, token),
+    balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
   }
 }
 

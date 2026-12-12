@@ -4,8 +4,13 @@ This sends **only bank transaction SMS** to the app. Takes about 5 minutes. She 
 her own phone. Menu names can differ slightly between iOS versions.
 
 You need two things from Faris first:
-- **App URL** — the Apps Script web app URL (ends in `/exec`)
-- **SMS token** — the secret code saved in the script as `SMS_TOKEN`
+- **App URL**:
+  `https://script.google.com/macros/s/AKfycbyJCGsI1XsYtslB_WWYgPbjoNvYQZLykEUzIqu-fGgp_caxrNKga_PpXP4SGfl54w_B_A/exec`
+- **SMS token**: the secret code saved in the script as `SMS_TOKEN`. Faris finds it at
+  script.google.com → open the project → ⚙️ **Project Settings** → **Script Properties** →
+  copy the value next to `SMS_TOKEN`. Send it to her privately, never post it anywhere
+  (anyone with it could add fake transactions; if it leaks, change the value there and
+  update the Shortcut).
 
 ## Steps
 
@@ -28,9 +33,13 @@ You need two things from Faris first:
 8. Tap **Done**.
 
 ## Test it
-Ask Faris to send her a text that contains `للمزيد` and the words of a real bank SMS, or wait
-for the next card payment. Within a minute it should show in **Money → To sort** or in the
-transaction list. Anything the app couldn't read goes to the Unparsed tab for Faris to check.
+Easiest: wait for the next card payment. Within a minute it should show in the Money
+transaction list (or in **Money → To sort** for transfers and cash withdrawals).
+
+To check the app's side right away, copy an old bank message and use **Money → 📋 Paste SMS**:
+it goes through the same steps as the Shortcut.
+
+Anything the app couldn't read shows up for Faris on his Money tab as **Unreadable SMS**.
 
 ## If it stops working
 - Low Power Mode can delay automations: the SMS still gets picked up later, or use

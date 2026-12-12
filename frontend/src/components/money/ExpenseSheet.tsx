@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { useStore } from '../../store'
 import { useMoney } from '../../useMoney'
-import { formatEGP, parseAmount } from '../../money'
+import { formatEGP, parseAmount, txTitle } from '../../money'
 import { formatDay, timeAgo, todayCairo } from '../../dates'
 import { nameOf } from '../../people'
 import { newId } from '../../api'
@@ -29,33 +29,58 @@ function ExpenseForm({ tx, onClose }: { tx: Transaction | null; onClose: () => v
   const [merchant, setMerchant] = useState(tx?.merchant ?? '')
   const [note, setNote] = useState(tx?.note ?? '')
   const [date, setDate] = useState(tx?.date ?? todayCairo())
+  const [paidCash, setPaidCash] = useState(tx?.kind === 'cash')
+  const [showSms, setShowSms] = useState(false)
   const [error, setError] = useState('')
+  // From the bank, a split, a fee or a balance check: amount and date are fixed.
+  const fixed = !!tx && tx.source !== 'manual'
 
   function submit() {
     const n = parseAmount(amount)
     if (!(n > 0)) { setError(t.money.invalidAmount); return }
     if (!categoryId) { setError(t.money.pickCategory); return }
-    save('Transactions', { id: tx?.id ?? newId(), amount: n, categoryId, merchant: merchant.trim(), note: note.trim(), date })
+    if (fixed) save('Transactions', { id: tx!.id, categoryId, note: note.trim(), ...(tx!.kind !== 'atm' ? { needsReview: false } : {}) })
+    else save('Transactions', { id: tx?.id ?? newId(), amount: n, categoryId, merchant: merchant.trim(), note: note.trim(), date, ...(tx ? {} : { kind: paidCash ? 'cash' : 'manual' }) })
     onClose()
   }
 
   return (
     <Sheet title={tx ? t.money.editExpense : t.money.newExpense} onClose={onClose}>
-      <label className="label">{t.money.amount}
-        <input className="input amount-input" inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }}
-          placeholder="0" autoFocus={!tx} />
-      </label>
+      {fixed ? (
+        <div className="tx-view">
+          <div className="tx-amount">{formatEGP(tx!.amount)}</div>
+          <div>{txTitle(tx!)}</div>
+          <div className="muted small">{t.sms.kindLabel[tx!.kind] || tx!.kind} · {formatDay(tx!.date)}{tx!.time ? ` · ${tx!.time}` : ''}</div>
+          {tx!.raw && <button className="link-button" onClick={() => setShowSms(!showSms)}>{t.sms.showSms}</button>}
+          {showSms && <p className="raw-sms small" dir="auto">{tx!.raw}</p>}
+        </div>
+      ) : (
+        <label className="label">{t.money.amount}
+          <input className="input amount-input" inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }}
+            placeholder="0" autoFocus={!tx} />
+        </label>
+      )}
       <div className="label">{t.money.category}</div>
       <CategoryPicker categories={categories} value={categoryId} onChange={(id) => { setCategoryId(id); setError('') }} />
-      <label className="label">{t.money.where}
-        <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={80} />
-      </label>
+      {!fixed && (
+        <label className="label">{t.money.where}
+          <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={80} />
+        </label>
+      )}
       <label className="label">{t.money.note}
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
       </label>
-      <label className="label">{t.money.date}
-        <input className="input" type="date" value={date} max={todayCairo()} onChange={(e) => setDate(e.target.value)} />
-      </label>
+      {!fixed && (
+        <label className="label">{t.money.date}
+          <input className="input" type="date" value={date} max={todayCairo()} onChange={(e) => setDate(e.target.value)} />
+        </label>
+      )}
+      {!tx && (
+        <label className="check-row">
+          <input type="checkbox" checked={paidCash} onChange={(e) => setPaidCash(e.target.checked)} />
+          <span>💵 {t.sms.paidCash}</span>
+        </label>
+      )}
       <p className="error" role="alert">{error}</p>
       <button className="primary-button wide" onClick={submit}>{t.save}</button>
       {tx && (
@@ -88,7 +113,8 @@ function TransactionView({ tx, onClose }: { tx: Transaction; onClose: () => void
         <div className="strong">{cat ? `${cat.emoji} ${cat.name}` : t.money.uncategorized}</div>
         {tx.merchant && <div>{tx.merchant}</div>}
         {tx.note && <div className="muted">“{tx.note}”</div>}
-        <div className="muted small">{formatDay(tx.date)}{tx.time ? ` · ${tx.time}` : ''}{tx.source === 'manual' ? ` · ${t.money.manual}` : ''}</div>
+        {!tx.merchant && txTitle(tx) && <div>{txTitle(tx)}</div>}
+        <div className="muted small">{formatDay(tx.date)}{tx.time ? ` · ${tx.time}` : ''} · {t.sms.kindLabel[tx.kind] || tx.kind}</div>
       </div>
       <div className="center">
         <button className={loved ? 'reaction picked' : 'reaction'} onClick={heart} aria-pressed={loved}>❤️</button>

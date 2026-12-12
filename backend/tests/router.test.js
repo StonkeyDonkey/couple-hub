@@ -129,6 +129,79 @@ check('money: default categories appear, she budgets, Faris reacts', () => {
   assert.strictEqual(post({ action: 'remove', token: her, table: 'Categories', id: food }).error, 'forbidden');
 });
 
+const S = require('./smsSamples.js');
+check('bank SMS: token, saving, duplicates, unparsed', () => {
+  assert.strictEqual(post({ action: 'sms', token: 'wrong', text: S.pharmacy }).error, 'unauthorized');
+  assert.strictEqual(post({ action: 'sms', token: her, text: S.pharmacy }).error, 'unauthorized'); // her login token is not the SMS token
+  const ok = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.pharmacy, receivedAt: 'whatever' }).data;
+  assert.strictEqual(ok.status, 'saved');
+  assert.strictEqual(post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.pharmacy }).data.status, 'duplicate');
+  assert.strictEqual(post({ action: 'pasteSms', token: her, text: S.pharmacy }).data.status, 'duplicate');
+  assert.strictEqual(post({ action: 'pasteSms', token: faris, text: S.zara }).error, 'forbidden');
+  assert.strictEqual(post({ action: 'pasteSms', token: her, text: S.otp }).data.status, 'unparsed');
+  const fSync = post({ action: 'sync', token: faris, since: '' }).data.rows;
+  assert.strictEqual(fSync.Unparsed.length, 1);
+  assert.ok(!('Unparsed' in post({ action: 'sync', token: her, since: '' }).data.rows));
+  const health = fSync.Categories.find(c => c.name === 'Health').id;
+  const tx = fSync.Transactions.find(t => t.id === ok.id);
+  assert.strictEqual(tx.categoryId, health);
+  assert.strictEqual(tx.kind, 'card_purchase');
+});
+
+check('bank SMS: InstaPay in adds income; deleting it removes the income', () => {
+  const r = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.instapayIn }).data;
+  let income = post({ action: 'sync', token: her, since: '' }).data.rows.Income.filter(i => i.transactionId === r.id);
+  assert.strictEqual(income.length, 1);
+  assert.strictEqual(income[0].amount, 2000);
+  post({ action: 'remove', token: her, table: 'Transactions', id: r.id });
+  income = post({ action: 'sync', token: her, since: '' }).data.rows.Income.filter(i => i.transactionId === r.id);
+  assert.strictEqual(income.length, 0);
+});
+
+check('To sort: categorize with a rule sorts the next one automatically', () => {
+  const first = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.instapayOut }).data;
+  assert.strictEqual(first.needsReview, true);
+  const cats = post({ action: 'sync', token: her, since: '' }).data.rows.Categories;
+  const gifts = cats.find(c => c.name === 'Gifts').id;
+  assert.strictEqual(post({ action: 'review', token: faris, id: first.id, as: 'categorize', categoryId: gifts }).error, 'forbidden');
+  const res = post({ action: 'review', token: her, id: first.id, as: 'categorize', categoryId: gifts, makeRule: true }).data;
+  assert.strictEqual(res[0].needsReview, false);
+  const rules = post({ action: 'sync', token: her, since: '' }).data.rows.Rules;
+  assert.strictEqual(rules.length, 1);
+  const second = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.instapayOut2 }).data;
+  assert.strictEqual(second.needsReview, false);
+});
+
+check('ATM: fee row, cash answer, split, wallet', () => {
+  const a1 = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.atm1 }).data;
+  const a2 = post({ action: 'sms', token: gs._props.SMS_TOKEN, text: S.atm2 }).data;
+  assert.strictEqual(a2.kind, 'atm');
+  assert.strictEqual(a2.fee, 5);
+  // first one was only "maybe cash": she says it was cash
+  const cats = post({ action: 'sync', token: her, since: '' }).data.rows.Categories;
+  const id = (n) => cats.find(c => c.name === n).id;
+  const ans = post({ action: 'review', token: her, id: a1.id, as: 'cash' }).data[0];
+  assert.strictEqual(ans.kind, 'atm');
+  assert.strictEqual(ans.categoryId, id('Cash to sort'));
+  const split = post({ action: 'splitCash', token: her, transactionId: a2.id, parts: [{ categoryId: id('Food & Drinks'), amount: 300 }, { categoryId: id('Transport'), amount: 200 }] }).data;
+  assert.strictEqual(split.length, 3); // 2 parts + parent marked sorted
+  assert.strictEqual(post({ action: 'splitCash', token: her, transactionId: a2.id, parts: [{ categoryId: id('Food & Drinks'), amount: 600 }] }).error, 'too_much');
+  const txs = post({ action: 'sync', token: her, since: '' }).data.rows.Transactions;
+  const fee = txs.find(t => t.parentId === a2.id && t.kind === 'fee');
+  assert.strictEqual(fee.amount, 5);
+  assert.strictEqual(fee.categoryId, id('Bank fees'));
+});
+
+check('balance check adds an Untracked row and becomes the last balance', () => {
+  assert.strictEqual(post({ action: 'balanceCheck', token: faris, actualBalance: 100 }).error, 'forbidden');
+  // Newest balance by date is the pharmacy SMS (15 Oct, 1790.03), not the September ATM ones.
+  const r = post({ action: 'balanceCheck', token: her, actualBalance: 1700 }).data;
+  assert.strictEqual(r.check.lastKnownBalance, 1790.03);
+  assert.strictEqual(r.check.difference, -90.03);
+  assert.strictEqual(r.transaction.kind, 'untracked');
+  assert.strictEqual(r.transaction.amount, 90.03);
+});
+
 check('logout ends the session', () => {
   post({ action: 'logout', token: faris });
   assert.strictEqual(post({ action: 'me', token: faris }).error, 'unauthorized');

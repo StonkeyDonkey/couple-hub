@@ -9,6 +9,7 @@ const gs = createContext();
 gs.setup();
 gs._props.FARIS_PIN = '1111';
 gs._props.HER_PIN = '2222';
+gs._props.SMS_TOKEN = 'test-sms-token'; // local testing only
 // A start date ~1 year back so the days counter shows something.
 const cfg = gs._sheets.Config._rows();
 const row = cfg.find((r) => r.includes('startDate'));

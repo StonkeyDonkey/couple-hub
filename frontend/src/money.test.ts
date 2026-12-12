@@ -1,6 +1,6 @@
 // Run with: node frontend/src/money.test.ts (part of npm test)
 import assert from 'node:assert'
-import { alerts, formatEGP, isExpense, levelFor, monthSummary, parseAmount } from './money.ts'
+import { alerts, cashInWallet, formatEGP, isExpense, lastKnownBalance, levelFor, monthSummary, openWithdrawals, parseAmount, toSort } from './money.ts'
 import type { Budget, Category, Income, Transaction } from './types.ts'
 
 let passed = 0
@@ -68,6 +68,37 @@ check('archived category still shows while it has spending', () => {
   const s = monthSummary('2026-12', [cat('old', 'Old', { archived: true })], [], [], [tx('1', 5, 'old')])
   assert.strictEqual(s.lines.length, 1)
   assert.strictEqual(s.lines[0].level, 'over')
+})
+
+check('cash wallet: withdrawals minus cash spending', () => {
+  const txs = [
+    tx('w1', 1000, 'cash', '2026-12-01', { kind: 'atm' }),
+    tx('w2', 500, 'cash', '2026-12-03', { kind: 'atm' }),
+    tx('s1', 300, 'food', '2026-12-02', { kind: 'cash', parentId: 'w1' }),
+    tx('m1', 50, 'food', '2026-12-04', { kind: 'cash' }),
+    tx('x', 999, 'food', '2026-12-04', { kind: 'atm', deleted: true }),
+  ]
+  assert.strictEqual(cashInWallet(txs), 1150)
+  assert.deepStrictEqual(openWithdrawals(txs).map((w) => [w.tx.id, w.remaining]), [['w2', 500], ['w1', 700]])
+  // splits are spending, the withdrawal itself is not
+  const s = monthSummary('2026-12', [cat('food', 'Food')], [], [], txs)
+  assert.strictEqual(s.spent, 350)
+})
+
+check('no alert for a category without a limit', () => {
+  const s = monthSummary('2026-12', [cat('fees', 'Bank fees')], [], [], [tx('f', 5, 'fees', '2026-12-07', { kind: 'fee' })])
+  assert.strictEqual(s.spent, 5)
+  assert.deepStrictEqual(alerts(s), [])
+})
+
+check('last known balance and the To sort list', () => {
+  const txs = [
+    tx('a', 10, 'c', '2026-12-01', { balanceAfter: 900, time: '10:00' }),
+    tx('b', 10, 'c', '2026-12-02', { balanceAfter: 880, time: '09:00', needsReview: true }),
+    tx('c', 10, 'c', '2026-12-03', { balanceAfter: null, time: '09:00', needsReview: true }),
+  ]
+  assert.strictEqual(lastKnownBalance(txs)!.id, 'b')
+  assert.deepStrictEqual(toSort(txs).map((t) => t.id), ['c', 'b'])
 })
 
 console.log('\n' + passed + ' checks passed')

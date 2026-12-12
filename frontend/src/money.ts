@@ -22,6 +22,47 @@ export function isExpense(tx: Transaction): boolean {
   return !tx.deleted && tx.direction === 'out' && tx.kind !== 'atm'
 }
 
+/** What to call a transaction in lists. */
+export function txTitle(tx: Transaction): string {
+  return tx.merchant || tx.counterpartyDisplay || tx.counterparty || tx.note || ''
+}
+
+/** Cash she still holds: withdrawals minus everything paid in cash (splits and cash expenses). */
+export function cashInWallet(txs: Transaction[]): number {
+  let n = 0
+  for (const t of txs) {
+    if (t.deleted) continue
+    if (t.kind === 'atm') n += t.amount
+    else if (t.kind === 'cash') n -= t.amount
+  }
+  return Math.round(n * 100) / 100
+}
+
+/** Withdrawals that still have cash not split into expenses, newest first. */
+export function openWithdrawals(txs: Transaction[]): { tx: Transaction; remaining: number }[] {
+  const used = new Map<string, number>()
+  for (const t of txs) if (!t.deleted && t.kind === 'cash' && t.parentId) used.set(t.parentId, (used.get(t.parentId) || 0) + t.amount)
+  return txs
+    .filter((t) => !t.deleted && t.kind === 'atm')
+    .map((tx) => ({ tx, remaining: Math.round((tx.amount - (used.get(tx.id) || 0)) * 100) / 100 }))
+    .filter((w) => w.remaining > 0)
+    .sort((a, b) => (b.tx.date + b.tx.time).localeCompare(a.tx.date + a.tx.time))
+}
+
+/** The newest balance any SMS or balance check told us about. */
+export function lastKnownBalance(txs: Transaction[]): Transaction | null {
+  let best: Transaction | null = null
+  for (const t of txs) {
+    if (t.deleted || t.balanceAfter === null || t.balanceAfter === undefined) continue
+    if (!best || (t.date + ' ' + t.time + t.createdAt).localeCompare(best.date + ' ' + best.time + best.createdAt) > 0) best = t
+  }
+  return best
+}
+
+export function toSort(txs: Transaction[]): Transaction[] {
+  return txs.filter((t) => !t.deleted && t.needsReview).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+}
+
 export type Level = 'ok' | 'warn' | 'over'
 
 /** Green below 80 %, amber from 80 %, red at 100 % or more. */
@@ -71,6 +112,7 @@ export function monthSummary(month: string, categories: Category[], budgets: Bud
 }
 
 /** Categories at 80 % or more of their limit: shown as alerts on Faris's screens. */
+/** Categories at 80 % or more of their limit. Categories without a limit never alert. */
 export function alerts(summary: MonthSummary): CategoryLine[] {
-  return summary.lines.filter((l) => l.level !== 'ok' && (l.limit > 0 || l.spent > 0))
+  return summary.lines.filter((l) => l.level !== 'ok' && l.limit > 0)
 }

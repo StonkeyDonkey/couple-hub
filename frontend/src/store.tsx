@@ -9,7 +9,10 @@ import { t } from './strings'
 type Data = { [K in TableName]: Record<string, Tables[K]> }
 type Saved = { since: string; data: Data; startDate: string; names: Names | null }
 
-const EMPTY: Data = { Notes: {}, Moods: {}, Dates: {}, Todos: {}, Categories: {}, Budgets: {}, Income: {}, Transactions: {} }
+const EMPTY: Data = {
+  Notes: {}, Moods: {}, Dates: {}, Todos: {}, Categories: {}, Budgets: {}, Income: {}, Transactions: {},
+  Rules: {}, BalanceChecks: {}, Unparsed: {},
+}
 const POLL_MS = 30_000
 
 type Store = {

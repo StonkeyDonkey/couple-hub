@@ -84,7 +84,13 @@ function createContext() {
     },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
-      formatDate: (d) => d.toISOString().replace(/\.\d+Z$/, '+00:00'),
+      formatDate: (d, _tz, pattern) => {
+        const iso = d.toISOString();
+        if (pattern === 'yyyy-MM-dd') return iso.slice(0, 10);
+        if (pattern === 'HH:mm') return iso.slice(11, 16);
+        if (pattern === 'yyyy-MM-dd_HHmmss') return iso.slice(0, 19).replace('T', '_').replace(/:/g, '');
+        return iso.replace(/\.\d+Z$/, '+00:00');
+      },
       computeDigest: (_alg, text) => Array.from(crypto.createHash('sha256').update(text, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
@@ -98,7 +104,7 @@ function createContext() {
     },
   };
   vm.createContext(ctx);
-  for (const f of ['core.js', 'Code.js']) {
+  for (const f of ['nbeSmsParser.js', 'core.js', 'Code.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
   }
   // Every request in Apps Script starts with fresh globals; mimic the per-request caches.

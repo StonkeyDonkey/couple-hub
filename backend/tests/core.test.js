@@ -235,4 +235,136 @@ check("new month copies the latest earlier month's limits", () => {
   assert.strictEqual(core.budgetsToCopy(budgets, '2027-02').length, 1);
 });
 
+const { parseNbeSms } = require('../nbeSmsParser.js');
+const S = require('./smsSamples.js');
+const received = new Date('2026-10-17T12:00:00');
+const cats = core.defaultCategoryRows().map((c, i) => Object.assign({ id: 'cat' + i, deleted: false }, c));
+const catId = (n) => cats.find(c => c.name === n).id;
+let seq = 0;
+const ctx = (extra) => Object.assign({ categories: cats, rules: [], transactions: [], today: '2026-10-17', nowTime: '12:00', source: 'sms', newId: () => 'id' + (++seq) }, extra);
+
+check('sms plan: known shop gets its category, no review', () => {
+  const plan = core.planSmsIngest(parseNbeSms(S.pharmacy, received), ctx());
+  assert.strictEqual(plan.tx.categoryId, catId('Health'));
+  assert.strictEqual(plan.tx.needsReview, false);
+  assert.strictEqual(plan.tx.source, 'sms');
+  assert.strictEqual(plan.tx.balanceAfter, 1790.03);
+  assert.strictEqual(plan.fee, null);
+  assert.strictEqual(plan.income, null);
+});
+
+check('sms plan: same SMS twice is a duplicate', () => {
+  const p = parseNbeSms(S.pharmacy, received);
+  const first = core.planSmsIngest(p, ctx()).tx;
+  assert.strictEqual(core.planSmsIngest(p, ctx({ transactions: [first] })).duplicate, first.id);
+});
+
+check('sms plan: InstaPay received becomes income, not spending', () => {
+  const plan = core.planSmsIngest(parseNbeSms(S.instapayIn, received), ctx());
+  assert.strictEqual(plan.tx.direction, 'in');
+  assert.strictEqual(plan.tx.categoryId, '');
+  assert.deepStrictEqual(plan.income, { month: '2026-10', amount: 2000, source: 'InstaPay', note: 'سارة احمد محمود علي', transactionId: plan.tx.id });
+});
+
+check('sms plan: transfer to a person waits in To sort until a rule exists', () => {
+  const p = parseNbeSms(S.instapayOut, received);
+  const first = core.planSmsIngest(p, ctx()).tx;
+  assert.strictEqual(first.needsReview, true);
+  assert.strictEqual(first.categoryId, '');
+  const rule = core.ruleFor(first, catId('Gifts'), 'her');
+  assert.strictEqual(rule.field, 'counterparty');
+  const next = core.planSmsIngest(parseNbeSms(S.instapayOut2, received), ctx({ rules: [Object.assign({ deleted: false }, rule)] })).tx;
+  assert.strictEqual(next.categoryId, catId('Gifts'));
+  assert.strictEqual(next.needsReview, false);
+});
+
+check('sms plan: a rule beats the built-in guess', () => {
+  const rules = [{ field: 'merchant', pattern: 'fawry*s almhnds phar s', categoryId: catId('Other'), deleted: false }];
+  assert.strictEqual(core.planSmsIngest(parseNbeSms(S.pharmacy, received), ctx({ rules })).tx.categoryId, catId('Other'));
+});
+
+check('sms plan: other-bank ATM: hidden 5 EGP fee found, relabelled as cash', () => {
+  const first = core.planSmsIngest(parseNbeSms(S.atm1, received), ctx()).tx;
+  assert.strictEqual(first.maybeCash, true);
+  assert.strictEqual(first.needsReview, true);
+  const plan = core.planSmsIngest(parseNbeSms(S.atm2, received), ctx({ transactions: [first] }));
+  assert.strictEqual(plan.tx.kind, 'atm');
+  assert.strictEqual(plan.tx.categoryId, catId('Cash to sort'));
+  assert.strictEqual(plan.tx.hiddenFee, 5);
+  assert.strictEqual(plan.fee.amount, 5);
+  assert.strictEqual(plan.fee.categoryId, catId('Bank fees'));
+  assert.strictEqual(plan.fee.parentId, plan.tx.id);
+});
+
+check('sms plan: "always treat as cash" rule', () => {
+  const rules = [{ field: 'merchant', pattern: 'CAIRO MARRIOTT HOTEL E CA', categoryId: catId('Cash to sort'), deleted: false }];
+  const tx = core.planSmsIngest(parseNbeSms(S.atm1, received), ctx({ rules })).tx;
+  assert.strictEqual(tx.kind, 'atm');
+  assert.strictEqual(tx.maybeCash, false);
+  assert.strictEqual(tx.needsReview, true); // still to split
+});
+
+check('review answers', () => {
+  const tx = { id: 't', kind: 'card_purchase', maybeCash: true, needsReview: true, categoryId: '' };
+  assert.deepStrictEqual(core.applyReview(tx, 'cash', null, 'cash1'), { id: 't', kind: 'atm', maybeCash: false, needsReview: false, categoryId: 'cash1' });
+  assert.strictEqual(core.applyReview(tx, 'categorize', 'food').categoryId, 'food');
+  assert.throws(() => core.applyReview(tx, 'categorize', ''), /bad_input/);
+  assert.throws(() => core.applyReview(tx, 'keepCash'), /bad_input/);
+  assert.throws(() => core.applyReview(tx, 'nope'), /bad_input/);
+  assert.strictEqual(core.ruleFor({ merchant: '', counterparty: '' }, 'x', 'her'), null);
+});
+
+check('cash split: parts up to what is left of the withdrawal', () => {
+  const parent = { id: 'atm1', kind: 'atm', amount: 1000, dedupeKey: 'k', deleted: false };
+  const rows = core.planSplit(parent, [], [{ categoryId: 'food', amount: 300 }, { categoryId: 'transport', amount: 200, note: 'taxi' }], '2026-10-18', '09:00');
+  assert.deepStrictEqual(rows.map(r => [r.kind, r.amount, r.parentId, r.source]), [['cash', 300, 'atm1', 'split'], ['cash', 200, 'atm1', 'split']]);
+  const done = rows.map((r, i) => Object.assign({ id: 's' + i, deleted: false }, r));
+  assert.strictEqual(core.cashRemaining(parent, done), 500);
+  assert.throws(() => core.planSplit(parent, done, [{ categoryId: 'food', amount: 501 }], '2026-10-18', '09:00'), /too_much/);
+  assert.throws(() => core.planSplit({ id: 'x', kind: 'card_purchase', amount: 5 }, [], [{ categoryId: 'a', amount: 1 }], 'd', 't'), /bad_input/);
+});
+
+check('balance check records the gap as Untracked', () => {
+  const last = { balanceAfter: 1790.03 };
+  const p = core.planBalanceCheck(1700, last, '2026-10-20', '20:00');
+  assert.deepStrictEqual(p.check, { date: '2026-10-20', actualBalance: 1700, lastKnownBalance: 1790.03, difference: -90.03 });
+  assert.strictEqual(p.untracked.direction, 'out');
+  assert.strictEqual(p.untracked.amount, 90.03);
+  assert.strictEqual(p.untracked.balanceAfter, 1700);
+  assert.strictEqual(core.planBalanceCheck(1790.03, last, 'd', 't').untracked, null);
+  assert.strictEqual(core.planBalanceCheck(500, null, 'd', 't').untracked.balanceAfter, 500);
+  assert.throws(() => core.planBalanceCheck('x', last, 'd', 't'), /bad_input/);
+});
+
+check('last known balance is the latest row by date and time', () => {
+  const rows = [
+    { date: '2026-10-15', time: '21:06', balanceAfter: 1790.03, createdAt: '2', deleted: false },
+    { date: '2026-10-16', time: '09:00', balanceAfter: null, createdAt: '3', deleted: false },
+    { date: '2026-10-14', time: '10:00', balanceAfter: 2000, createdAt: '4', deleted: false },
+  ];
+  assert.strictEqual(core.lastBalanceRow(rows).balanceAfter, 1790.03);
+  assert.strictEqual(core.lastBalanceRow(rows, '2026-10-14 23:59').balanceAfter, 2000);
+  assert.strictEqual(core.lastBalanceRow(rows, '2026-10-01 00:00'), null);
+});
+
+check('receivedAt from the Shortcut: used only when it parses and is recent', () => {
+  const now = Date.parse('2026-10-17T12:00:00Z');
+  assert.strictEqual(core.parseReceivedAt('2026-10-17T11:59:00Z', now).toISOString(), '2026-10-17T11:59:00.000Z');
+  assert.strictEqual(core.parseReceivedAt('١٧ أكتوبر ٢٠٢٦ في ١١:٥٩', now).getTime(), now);
+  assert.strictEqual(core.parseReceivedAt('2020-01-01', now).getTime(), now);
+});
+
+check('bank rows: only category and note can change; a category clears To sort', () => {
+  const bank = { id: 't1', source: 'sms', kind: 'instapay_out', amount: 100, date: '2026-10-15', categoryId: '', note: '', needsReview: true, maybeCash: false, deleted: false };
+  const row = core.buildUpsert('her', 'Transactions', bank, { amount: 1, date: '2020-01-01', categoryId: catId('Gifts'), note: 'mum' });
+  assert.strictEqual(row.amount, 100);
+  assert.strictEqual(row.date, '2026-10-15');
+  assert.strictEqual(row.note, 'mum');
+  assert.strictEqual(row.needsReview, false);
+  const atm = Object.assign({}, bank, { kind: 'atm' });
+  assert.strictEqual(core.buildUpsert('her', 'Transactions', atm, { note: 'x', categoryId: 'c' }).needsReview, true);
+  assert.strictEqual(core.buildUpsert('her', 'Transactions', null, { amount: 50, date: '2026-10-15', categoryId: 'c', kind: 'cash' }).kind, 'cash');
+  assert.strictEqual(core.buildUpsert('her', 'Transactions', null, { amount: 50, date: '2026-10-15', categoryId: 'c', kind: 'atm' }).kind, 'manual');
+});
+
 console.log('\n' + passed + ' checks passed');

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { useMoney } from '../useMoney'
-import { alerts, formatEGP } from '../money'
+import { alerts, cashInWallet, formatEGP, lastKnownBalance, toSort, txTitle } from '../money'
 import { formatDay, monthLabel, shiftMonth, todayCairo } from '../dates'
 import { nameOf } from '../people'
 import { t } from '../strings'
@@ -11,8 +11,21 @@ import ExpenseSheet from '../components/money/ExpenseSheet'
 import IncomeSheet from '../components/money/IncomeSheet'
 import BudgetSheet from '../components/money/BudgetSheet'
 import CategoriesSheet from '../components/money/CategoriesSheet'
+import SortInbox from '../components/money/SortInbox'
+import WalletSheet from '../components/money/WalletSheet'
+import PasteSheet from '../components/money/PasteSheet'
+import BalanceSheet from '../components/money/BalanceSheet'
+import RulesSheet from '../components/money/RulesSheet'
+import UnparsedSheet from '../components/money/UnparsedSheet'
 
-type Open = { kind: 'expense'; tx: Transaction | null } | { kind: 'income' } | { kind: 'budget' } | { kind: 'categories' } | null
+type Kind = 'all' | 'card' | 'transfer' | 'cash' | 'fees' | 'manual' | 'in'
+const KIND_OF: Record<string, Kind> = {
+  card_purchase: 'card', instapay_bill: 'card', instapay_out: 'transfer', instapay_in: 'in',
+  atm: 'cash', cash: 'cash', fee: 'fees', manual: 'manual', untracked: 'manual',
+}
+
+type Open = { kind: 'expense'; tx: Transaction | null } | { kind: 'income' } | { kind: 'budget' } | { kind: 'categories' }
+  | { kind: 'sort' } | { kind: 'wallet' } | { kind: 'paste' } | { kind: 'balance' } | { kind: 'rules' } | { kind: 'unparsed' } | null
 
 export default function Money() {
   const { session, names, data, api, syncNow } = useStore()
@@ -20,6 +33,7 @@ export default function Money() {
   const thisMonth = todayCairo().slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [filter, setFilter] = useState('')
+  const [kind, setKind] = useState<Kind>('all')
   const [open, setOpen] = useState<Open>(null)
   const { summary, transactions, budgets, byId } = useMoney(month)
   const copied = useRef(new Set<string>())
@@ -34,7 +48,13 @@ export default function Money() {
   }, [canEdit, month, thisMonth, budgets.length, data.Budgets, api, syncNow])
 
   const warnings = alerts(summary)
-  const shown = filter ? transactions.filter((tx) => (filter === '-' ? !byId.has(tx.categoryId) : tx.categoryId === filter)) : transactions
+  const allTx = Object.values(data.Transactions)
+  const sortCount = toSort(allTx).length
+  const wallet = cashInWallet(allTx)
+  const balance = lastKnownBalance(allTx)
+  const unparsed = Object.values(data.Unparsed).filter((u) => !u.resolved).length
+  const listed = transactions.filter((tx) => tx.kind !== 'balance' && (kind === 'all' || KIND_OF[tx.kind] === kind))
+  const shown = filter ? listed.filter((tx) => (filter === '-' ? !byId.has(tx.categoryId) : tx.categoryId === filter)) : listed
   const linesWithActivity = summary.lines.filter((l) => l.limit > 0 || l.spent > 0)
 
   return (
@@ -72,11 +92,36 @@ export default function Money() {
         </section>
       )}
 
+      {sortCount > 0 && (
+        <button className="card sort-banner" onClick={() => setOpen({ kind: 'sort' })}>
+          <span aria-hidden>📥</span><strong className="grow">{t.sms.toSortCount(sortCount)}</strong><span aria-hidden>›</span>
+        </button>
+      )}
+
+      <div className="money-tiles">
+        <button className="card tile" onClick={() => setOpen({ kind: 'wallet' })}>
+          <span className="muted tiny">💵 {t.sms.wallet}</span><strong>{formatEGP(wallet)}</strong>
+        </button>
+        <button className="card tile" onClick={() => canEdit && setOpen({ kind: 'balance' })}>
+          <span className="muted tiny">🏦 {t.sms.lastBalance}</span>
+          <strong>{balance ? formatEGP(balance.balanceAfter!) : '—'}</strong>
+          {balance && <span className="muted tiny">{formatDay(balance.date)}{canEdit ? ` · ${t.sms.checkBalance}` : ''}</span>}
+        </button>
+      </div>
+
+      {!canEdit && unparsed > 0 && (
+        <button className="card sort-banner warn" onClick={() => setOpen({ kind: 'unparsed' })}>
+          <span aria-hidden>⚠️</span><strong className="grow">{t.sms.unparsed(unparsed)}</strong><span aria-hidden>›</span>
+        </button>
+      )}
+
       {canEdit && (
         <div className="money-actions">
           <button className="primary-button" onClick={() => setOpen({ kind: 'expense', tx: null })}>＋ {t.money.addExpense}</button>
           <button className="secondary-button" onClick={() => setOpen({ kind: 'income' })}>＋ {t.money.addIncome}</button>
           <button className="secondary-button" onClick={() => setOpen({ kind: 'budget' })}>🎯 {t.money.setBudget}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'paste' })}>📋 {t.sms.paste}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'rules' })}>⚙️ {t.sms.rules}</button>
         </div>
       )}
 
@@ -104,6 +149,11 @@ export default function Money() {
       </div>
 
       <h2 className="section-title">{t.money.transactions}{filter && <button className="link-button" onClick={() => setFilter('')}>{t.money.allCategories}</button>}</h2>
+      <div className="chips" role="tablist">
+        {(['all', 'card', 'transfer', 'cash', 'fees', 'manual', 'in'] as Kind[]).map((k) => (
+          <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'chip active' : 'chip'} onClick={() => setKind(k)}>{t.sms.kinds[k]}</button>
+        ))}
+      </div>
       {shown.length === 0 ? <p className="muted">{t.money.noTransactions}</p> : (
         <ul className="tx-list">
           {shown.map((tx) => {
@@ -111,11 +161,14 @@ export default function Money() {
             const hearts = Object.values(tx.reactions || {}).join('')
             return (
               <li key={tx.id}>
-                <button className="tx-row" onClick={() => setOpen({ kind: 'expense', tx })}>
-                  <span className="cat-dot" style={{ background: cat?.color || '#eee' }} aria-hidden>{cat?.emoji || '❔'}</span>
+                <button className={tx.kind === 'atm' ? 'tx-row withdrawal' : 'tx-row'} onClick={() => setOpen(tx.needsReview ? { kind: 'sort' } : { kind: 'expense', tx })}>
+                  <span className="cat-dot" style={{ background: cat?.color || '#eee' }} aria-hidden>{tx.direction === 'in' ? '💰' : cat?.emoji || '❔'}</span>
                   <span className="grow tx-main">
-                    <span className="tx-title">{tx.merchant || tx.note || cat?.name || t.money.uncategorized}</span>
-                    <span className="muted tiny">{formatDay(tx.date)}{cat ? ` · ${cat.name}` : ''}{hearts ? ` · ${hearts}` : ''}{tx.comments?.length ? ` · 💬 ${tx.comments.length}` : ''}</span>
+                    <bdi className="tx-title">{tx.kind === 'atm' ? t.sms.kindLabel.atm : txTitle(tx) || cat?.name || t.money.uncategorized}</bdi>
+                    <span className="muted tiny">
+                      {formatDay(tx.date)}{tx.needsReview ? ` · 📥 ${t.sms.toSort}` : cat ? ` · ${cat.name}` : ''}
+                      {tx.kind === 'cash' ? ' · 💵' : ''}{hearts ? ` · ${hearts}` : ''}{tx.comments?.length ? ` · 💬 ${tx.comments.length}` : ''}
+                    </span>
                   </span>
                   <span className={tx.direction === 'in' ? 'tx-amt in' : 'tx-amt'}>{tx.direction === 'in' ? '+' : '−'}{formatEGP(tx.amount)}</span>
                 </button>
@@ -129,6 +182,12 @@ export default function Money() {
       {open?.kind === 'income' && <IncomeSheet month={month} onClose={() => setOpen(null)} />}
       {open?.kind === 'budget' && <BudgetSheet month={month} onClose={() => setOpen(null)} onManageCategories={() => setOpen({ kind: 'categories' })} />}
       {open?.kind === 'categories' && <CategoriesSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'sort' && <SortInbox onClose={() => setOpen(null)} />}
+      {open?.kind === 'wallet' && <WalletSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'paste' && <PasteSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'balance' && <BalanceSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'rules' && <RulesSheet onClose={() => setOpen(null)} />}
+      {open?.kind === 'unparsed' && <UnparsedSheet onClose={() => setOpen(null)} />}
     </div>
   )
 }

@@ -38,9 +38,14 @@ export type Transaction = Base & {
   maybeCash: boolean; needsReview: boolean; parentId: string; reactions: Reactions; comments: Comment[]; raw: string
 }
 
+export type Rule = Base & { field: 'merchant' | 'counterparty'; pattern: string; categoryId: string; createdBy: string }
+export type BalanceCheck = Base & { date: string; actualBalance: number; lastKnownBalance: number | null; difference: number }
+export type Unparsed = Base & { receivedAt: string; raw: string; resolved: boolean }
+
 export type Tables = {
   Notes: Note; Moods: Mood; Dates: DateRow; Todos: Todo
   Categories: Category; Budgets: Budget; Income: Income; Transactions: Transaction
+  Rules: Rule; BalanceChecks: BalanceCheck; Unparsed: Unparsed
 }
 export type TableName = keyof Tables
 

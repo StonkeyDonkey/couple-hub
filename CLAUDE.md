@@ -35,7 +35,7 @@ missing yourself. Check first, install only what's missing, and tell him in one 
 - All tests: `npm test` (parser, core logic and the whole router)
 - Front end: `cd frontend && npm run dev` / `npm run build`
 - Try the app without real data: `node backend/tests/mockServer.js` (real Code.js on fake
-  Google services; test PINs Faris 1111, her 2222), then
+  Google services; test PINs Faris 1111, her 2222, SMS token `test-sms-token`), then
   `cd frontend && VITE_API_URL=http://localhost:8787 npm run dev` (both in `.claude/launch.json`).
 - `backend/tests/router.test.js` runs the whole `doPost` router in Node; add a check there for
   every new action.

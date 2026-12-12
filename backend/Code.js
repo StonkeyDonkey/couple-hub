@@ -27,6 +27,7 @@ function route_(req) {
     case 'names': return publicNames(getConfig_());
     case 'login': return login_(req);
     case 'logout': return logout_(req);
+    case 'sms': return sms_(req);
   }
   var user = auth_(req);
   switch (req.action) {
@@ -39,6 +40,10 @@ function route_(req) {
     case 'uploadPhoto': return uploadPhoto_(user, req.base64, req.mime);
     case 'photo': return photo_(req.photoId);
     case 'copyBudgets': return copyBudgets_(user, req.month);
+    case 'pasteSms': return pasteSms_(user, req.text);
+    case 'review': return review_(user, req.id, req.as, req.categoryId, req.makeRule);
+    case 'splitCash': return splitCash_(user, req.transactionId, req.parts);
+    case 'balanceCheck': return balanceCheck_(user, req.actualBalance);
     default: throw apiError_('unknown_action');
   }
 }
@@ -77,7 +82,108 @@ function remove_(user, table, id) {
     if (!existing) throw apiError_('not_found');
     if (!canRemove(user, table, existing)) throw apiError_('forbidden');
     var row = Object.assign({}, existing, { deleted: true });
+    if (table === 'Transactions') {
+      // Deleting an InstaPay received also removes the income it created.
+      readRows_('Income', true).filter(function (i) { return i.transactionId === id && !i.deleted; }).forEach(function (i) {
+        saveRow_('Income', Object.assign({}, i, { deleted: true }), i);
+      });
+    }
     return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+// ---------- bank SMS ----------
+
+/** From her Shortcut. Uses its own token, not a login. */
+function sms_(req) {
+  var expected = PropertiesService.getScriptProperties().getProperty('SMS_TOKEN');
+  if (!expected || !req.token || !safeEqual(String(req.token), expected)) throw apiError_('unauthorized');
+  return ingestSms_(req.text, parseReceivedAt(req.receivedAt, Date.now()), 'sms');
+}
+
+/** "Paste SMS" button in the app, for when the Shortcut didn't fire. */
+function pasteSms_(user, text) {
+  if (user !== 'her') throw apiError_('forbidden');
+  return ingestSms_(text, new Date(), 'paste');
+}
+
+function ingestSms_(text, receivedAt, source) {
+  text = String(text || '').slice(0, 2000);
+  if (!text.trim()) throw apiError_('bad_input');
+  var parsed = parseNbeSms(text, receivedAt);
+  return withLock_(function () {
+    if (!parsed.ok) {
+      appendRow_('Unparsed', { receivedAt: nowIso_(), raw: text, resolved: false });
+      return { status: 'unparsed' };
+    }
+    ensureDefaultCategories_();
+    var plan = planSmsIngest(parsed, {
+      categories: readRows_('Categories', true), rules: readRows_('Rules', true),
+      transactions: readRows_('Transactions', true),
+      today: Utilities.formatDate(receivedAt, TZ, 'yyyy-MM-dd'), nowTime: Utilities.formatDate(receivedAt, TZ, 'HH:mm'),
+      source: source, newId: newId_
+    });
+    if (plan.duplicate) return { status: 'duplicate', id: plan.duplicate };
+    saveRow_('Transactions', plan.tx, null);
+    if (plan.fee) saveRow_('Transactions', plan.fee, null);
+    if (plan.income) saveRow_('Income', plan.income, null);
+    return { status: 'saved', id: plan.tx.id, kind: plan.tx.kind, amount: plan.tx.amount, needsReview: plan.tx.needsReview, fee: plan.tx.hiddenFee };
+  });
+}
+
+function review_(user, id, as, categoryId, makeRule) {
+  if (!canWrite(user, 'Transactions', 'write')) throw apiError_('forbidden');
+  return withLock_(function () {
+    var txs = readRows_('Transactions', true);
+    var existing = findById_(txs, id);
+    if (!existing || existing.deleted) throw apiError_('not_found');
+    var cats = readRows_('Categories', true);
+    var cash = cats.filter(function (c) { return c.system && c.name === 'Cash to sort'; })[0];
+    if (as === 'categorize' && !findById_(cats, categoryId)) throw apiError_('bad_input');
+    var saved = saveRow_('Transactions', applyReview(existing, as, categoryId, cash ? cash.id : ''), existing);
+    var updated = [stripRowIndex_(saved)];
+    if (makeRule) {
+      var rule = ruleFor(existing, as === 'cash' ? (cash ? cash.id : '') : categoryId, user);
+      if (rule && rule.categoryId) {
+        var rules = readRows_('Rules', true);
+        var old = findRule(rules, existing);
+        saveRow_('Rules', old ? Object.assign({}, old, { categoryId: rule.categoryId }) : rule, old);
+        // Sort the other waiting items from the same person or shop the same way.
+        txs.filter(function (t) {
+          return t.id !== id && !t.deleted && t.needsReview && t.kind !== 'atm' && findRule([rule], t);
+        }).forEach(function (t) {
+          var as2 = as === 'cash' && t.maybeCash ? 'cash' : 'categorize';
+          if (as2 === 'categorize' && as === 'cash') return;
+          updated.push(stripRowIndex_(saveRow_('Transactions', applyReview(t, as2, rule.categoryId, cash ? cash.id : ''), t)));
+        });
+      }
+    }
+    return updated;
+  });
+}
+
+function splitCash_(user, transactionId, parts) {
+  if (!canWrite(user, 'Transactions', 'write')) throw apiError_('forbidden');
+  return withLock_(function () {
+    var txs = readRows_('Transactions', true);
+    var parent = findById_(txs, transactionId);
+    var now = new Date();
+    var rows = planSplit(parent, txs, parts, Utilities.formatDate(now, TZ, 'yyyy-MM-dd'), Utilities.formatDate(now, TZ, 'HH:mm'));
+    var saved = rows.map(function (r) { return stripRowIndex_(saveRow_('Transactions', r, null)); });
+    if (parent.needsReview) saved.push(stripRowIndex_(saveRow_('Transactions', Object.assign({}, parent, { needsReview: false }), parent)));
+    return saved;
+  });
+}
+
+function balanceCheck_(user, actualBalance) {
+  if (!canWrite(user, 'BalanceChecks', 'write')) throw apiError_('forbidden');
+  return withLock_(function () {
+    var now = new Date();
+    var plan = planBalanceCheck(actualBalance, lastBalanceRow(readRows_('Transactions', true)),
+      Utilities.formatDate(now, TZ, 'yyyy-MM-dd'), Utilities.formatDate(now, TZ, 'HH:mm'));
+    var check = stripRowIndex_(saveRow_('BalanceChecks', plan.check, null));
+    var tx = plan.untracked ? stripRowIndex_(saveRow_('Transactions', plan.untracked, null)) : null;
+    return { check: check, transaction: tx };
   });
 }
 

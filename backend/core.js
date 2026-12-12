@@ -5,6 +5,12 @@
 
 var COMMON_COLUMNS = ['id', 'createdAt', 'updatedAt', 'deleted'];
 
+// In Apps Script every file shares one global scope, so detectHiddenFee comes from
+// nbeSmsParser.js. In Node (tests) it has to be required.
+if (typeof module !== 'undefined' && typeof detectHiddenFee === 'undefined') {
+  var detectHiddenFee = require('./nbeSmsParser.js').detectHiddenFee;
+}
+
 // One Sheet tab per table (SPEC §6). Common columns are added in front.
 var TABLES = {
   Config: ['key', 'value'],
@@ -93,6 +99,188 @@ function budgetsToCopy(budgets, month) {
   var already = live.filter(function (b) { return b.month === month; }).map(function (b) { return b.categoryId; });
   return live.filter(function (b) { return b.month === from && already.indexOf(b.categoryId) < 0; })
     .map(function (b) { return { month: month, categoryId: b.categoryId, limit: b.limit }; });
+}
+
+// ---------- bank SMS pipeline (SPEC §5) ----------
+
+/** Rule patterns and merchant names are compared case- and spacing-insensitively. */
+function normKey(s) {
+  return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+}
+
+function categoryByName(categories, name) {
+  return categories.filter(function (c) { return !c.deleted && c.name === name; })[0] || null;
+}
+
+/** The field a rule should match for this transaction: the person for transfers, else the merchant. */
+function ruleField(tx) {
+  return tx.counterparty ? 'counterparty' : 'merchant';
+}
+
+function findRule(rules, tx) {
+  var field = ruleField(tx);
+  var key = normKey(tx[field]);
+  if (!key) return null;
+  return rules.filter(function (r) { return !r.deleted && r.field === field && normKey(r.pattern) === key; })[0] || null;
+}
+
+/**
+ * Latest transaction that carries a balance ("last known balance").
+ * upTo ("YYYY-MM-DD HH:MM", optional): only rows at or before that moment, so an SMS that
+ * arrives late is compared with the balance just before it, not with newer ones.
+ */
+function lastBalanceRow(transactions, upTo) {
+  var withBal = transactions.filter(function (t) {
+    return !t.deleted && t.balanceAfter !== null && t.balanceAfter !== undefined && t.balanceAfter !== '' &&
+      (!upTo || (t.date + ' ' + (t.time || '')) <= upTo);
+  });
+  withBal.sort(function (a, b) {
+    return (a.date + ' ' + (a.time || '')).localeCompare(b.date + ' ' + (b.time || '')) || String(a.createdAt).localeCompare(String(b.createdAt));
+  });
+  return withBal.length ? withBal[withBal.length - 1] : null;
+}
+
+/**
+ * Decides what to save for one parsed SMS. Pure: the caller does the saving.
+ *   parsed: result of parseNbeSms (ok: true)
+ *   ctx: { categories, rules, transactions, today, nowTime, source: 'sms' | 'paste', newId }
+ * Returns { duplicate: existingId } or { tx, fee, income } (fee/income may be null).
+ */
+function planSmsIngest(parsed, ctx) {
+  var dup = ctx.transactions.filter(function (t) { return t.dedupeKey === parsed.dedupeKey; })[0];
+  if (dup) return { duplicate: dup.id };
+
+  // Copy, so detectHiddenFee can relabel without touching the caller's object.
+  var p = JSON.parse(JSON.stringify(parsed));
+  var cashCat = categoryByName(ctx.categories, 'Cash to sort');
+  var feeCat = categoryByName(ctx.categories, 'Bank fees');
+  var fee = p.date ? detectHiddenFee(lastBalanceRow(ctx.transactions, p.date + ' ' + (p.time || '23:59')), p) : null;
+
+  var rule = findRule(ctx.rules, p);
+  var categoryId = '';
+  if (rule) categoryId = rule.categoryId;
+  else if (p.direction === 'out' && p.suggestedCategory) {
+    var c = categoryByName(ctx.categories, p.suggestedCategory);
+    categoryId = c ? c.id : '';
+  }
+  var needsReview = !!p.needsReview;
+  if (rule) needsReview = p.kind === 'atm' || p.maybeCash;
+  // "Always treat X as cash": a rule pointing at Cash to sort turns a possible-cash payment into a withdrawal.
+  if (rule && cashCat && rule.categoryId === cashCat.id && (p.maybeCash || p.kind === 'atm')) {
+    p.kind = 'atm';
+    p.maybeCash = false;
+    needsReview = true;
+  }
+  if (p.kind === 'atm' && cashCat) categoryId = cashCat.id;
+  if (p.direction === 'in') { categoryId = ''; needsReview = false; }
+
+  var id = ctx.newId();
+  var tx = {
+    id: id, dedupeKey: p.dedupeKey, source: ctx.source, kind: p.kind, direction: p.direction,
+    amount: p.amount, date: p.date || ctx.today, time: p.time || ctx.nowTime,
+    merchant: p.merchant || '', counterparty: p.counterparty || '', counterpartyDisplay: p.counterpartyDisplay || '',
+    categoryId: categoryId, note: '', cardLast4: p.cardLast4 || '', reference: p.reference || '',
+    balanceAfter: p.balanceAfter, hiddenFee: fee, maybeCash: !!p.maybeCash, needsReview: needsReview,
+    parentId: '', reactions: {}, comments: [], raw: p.raw
+  };
+  var feeRow = fee ? {
+    id: ctx.newId(), dedupeKey: p.dedupeKey + ':fee', source: 'fee', kind: 'fee', direction: 'out', amount: fee,
+    date: tx.date, time: tx.time, merchant: 'Bank fee', categoryId: feeCat ? feeCat.id : '',
+    note: p.kind === 'atm' ? 'ATM fee' : 'Hidden fee', parentId: id, needsReview: false,
+    maybeCash: false, reactions: {}, comments: [], raw: ''
+  } : null;
+  // Money received by InstaPay counts as income for the month.
+  var income = p.kind === 'instapay_in' ? {
+    month: tx.date.slice(0, 7), amount: p.amount, source: 'InstaPay', note: p.counterpartyDisplay || '', transactionId: id
+  } : null;
+  return { tx: tx, fee: feeRow, income: income };
+}
+
+/**
+ * Applies her answer from the "To sort" inbox.
+ *   as: 'cash' (it was an ATM withdrawal), 'keepCash' (withdrawal, split later),
+ *       'categorize' (a purchase or a transfer: needs categoryId)
+ */
+function applyReview(tx, as, categoryId, cashCatId) {
+  var out = Object.assign({}, tx);
+  if (as === 'cash') {
+    out.kind = 'atm'; out.maybeCash = false; out.categoryId = cashCatId || ''; out.needsReview = false;
+  } else if (as === 'keepCash') {
+    if (out.kind !== 'atm') throw apiErr('bad_input');
+    out.needsReview = false;
+  } else if (as === 'categorize') {
+    if (!categoryId) throw apiErr('bad_input');
+    out.categoryId = categoryId; out.maybeCash = false; out.needsReview = false;
+  } else {
+    throw apiErr('bad_input');
+  }
+  return out;
+}
+
+/** The rule "Always put X in Y" for a reviewed transaction, or null if it has no name to match. */
+function ruleFor(tx, categoryId, user) {
+  var field = ruleField(tx);
+  if (!normKey(tx[field])) return null;
+  return { field: field, pattern: tx[field], categoryId: categoryId, createdBy: user };
+}
+
+/** How much of one withdrawal is not split into expenses yet. */
+function cashRemaining(parent, transactions) {
+  var used = transactions.filter(function (t) { return !t.deleted && t.parentId === parent.id && t.kind === 'cash'; })
+    .reduce(function (s, t) { return s + Number(t.amount || 0); }, 0);
+  return Math.round((Number(parent.amount) - used) * 100) / 100;
+}
+
+/** Rows for "300 food, 200 transport" from one ATM withdrawal. */
+function planSplit(parent, transactions, parts, today, nowTime) {
+  if (!parent || parent.deleted || parent.kind !== 'atm') throw apiErr('bad_input');
+  if (!parts || !parts.length || parts.length > 20) throw apiErr('bad_input');
+  var total = 0;
+  var rows = parts.map(function (p, i) {
+    var amount = toMoney(p.amount, false);
+    if (!p.categoryId) throw apiErr('bad_input');
+    total += amount;
+    return {
+      dedupeKey: parent.dedupeKey + ':split:' + parent.id + ':' + today + nowTime + ':' + i,
+      source: 'split', kind: 'cash', direction: 'out', amount: amount,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(p.date || '') ? p.date : today, time: nowTime,
+      categoryId: String(p.categoryId), note: String(p.note || '').slice(0, 300), merchant: '',
+      parentId: parent.id, needsReview: false, maybeCash: false, reactions: {}, comments: [], raw: ''
+    };
+  });
+  if (Math.round(total * 100) > Math.round(cashRemaining(parent, transactions) * 100)) throw apiErr('too_much');
+  return rows;
+}
+
+/**
+ * "My real balance is…": records the check and, if it differs from the last SMS balance,
+ * an "Untracked" row for the gap (which also becomes the new last known balance).
+ */
+function planBalanceCheck(actual, lastRow, today, nowTime) {
+  var a = Math.round(Number(actual) * 100) / 100;
+  if (!isFinite(a) || a < 0 || a > 100000000) throw apiErr('bad_input');
+  var last = lastRow ? Number(lastRow.balanceAfter) : null;
+  var diff = last === null ? 0 : Math.round((a - last) * 100) / 100;
+  var check = { date: today, actualBalance: a, lastKnownBalance: last, difference: diff };
+  var untracked = diff === 0 ? null : {
+    source: 'balance', kind: 'untracked', direction: diff < 0 ? 'out' : 'in', amount: Math.abs(diff),
+    date: today, time: nowTime, merchant: 'Untracked', categoryId: '', balanceAfter: a,
+    dedupeKey: 'balance:' + today + nowTime, needsReview: false, maybeCash: false, reactions: {}, comments: [], raw: ''
+  };
+  // A first check with no SMS yet still sets the starting balance.
+  if (last === null) untracked = {
+    source: 'balance', kind: 'balance', direction: 'in', amount: 0, date: today, time: nowTime, merchant: 'Starting balance',
+    categoryId: '', balanceAfter: a, dedupeKey: 'balance:' + today + nowTime, needsReview: false, maybeCash: false,
+    reactions: {}, comments: [], raw: ''
+  };
+  return { check: check, untracked: untracked };
+}
+
+/** Shortcuts sends "Current Date" in the phone's own format; only trust it when it parses and is recent. */
+function parseReceivedAt(value, nowMs) {
+  var t = Date.parse(String(value || ''));
+  if (!isFinite(t) || Math.abs(t - nowMs) > 3 * 86400000) return new Date(nowMs);
+  return new Date(t);
 }
 
 // ---------- PIN attempts ----------
@@ -204,7 +392,8 @@ function parseJson(v, fallback) {
 
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
-var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions'];
+var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
+  'Rules', 'BalanceChecks', 'Unparsed'];
 
 function changedSince(rows, since) {
   if (!since) return rows.filter(function (r) { return !r.deleted; });
@@ -267,11 +456,20 @@ function buildUpsert(user, table, existing, input) {
     // Cash to sort and Bank fees are needed by the bank-SMS pipeline: no renaming or archiving.
     fields = ['emoji', 'color', 'sortOrder'];
   }
+  if (table === 'Transactions' && existing && existing.source !== 'manual') {
+    // From the bank (or a split/fee/balance check): the amount and date are facts, only the category and note change.
+    fields = ['categoryId', 'note'];
+  }
   fields.forEach(function (f) { if (f in input) row[f] = input[f]; });
+  if (table === 'Transactions' && existing && existing.needsReview && row.categoryId && existing.kind !== 'atm') {
+    row.needsReview = false;
+    row.maybeCash = false;
+  }
   if (!existing && owner) row[owner] = user;
   if (table === 'Transactions' && !existing) {
     row.source = 'manual';
-    row.kind = 'manual';
+    // 'cash' = paid from her cash wallet (lowers "Cash in wallet"); otherwise a plain manual entry
+    row.kind = input.kind === 'cash' ? 'cash' : 'manual';
     row.direction = 'out';
   }
   if (table === 'Categories' && !existing) row.system = false;
@@ -377,6 +575,9 @@ if (typeof module !== 'undefined') {
     decodeRow: decodeRow, isTrue: isTrue, encodeValue: encodeValue, changedSince: changedSince,
     buildUpsert: buildUpsert, canRemove: canRemove, toggleReaction: toggleReaction,
     addComment: addComment, commentField: commentField, SYNC_TABLES: SYNC_TABLES, WRITABLE: WRITABLE,
-    findNaturalMatch: findNaturalMatch, defaultCategoryRows: defaultCategoryRows, budgetsToCopy: budgetsToCopy
+    findNaturalMatch: findNaturalMatch, defaultCategoryRows: defaultCategoryRows, budgetsToCopy: budgetsToCopy,
+    planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
+    planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
+    lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey
   };
 }
