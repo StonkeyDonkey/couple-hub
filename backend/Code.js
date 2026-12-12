@@ -82,7 +82,7 @@ function sync_(user, req) {
   return {
     now: now,
     rows: rows,
-    config: { names: publicNames(cfg), startDate: String(cfg.startDate || '').slice(0, 10) }
+    config: { names: publicNames(cfg), startDate: startDayOf(cfg.startDate) }
   };
 }
 

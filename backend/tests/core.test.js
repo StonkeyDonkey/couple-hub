@@ -454,4 +454,13 @@ check('letters: hidden text, unlock dates', () => {
   assert.strictEqual(any.author, 'her');
 });
 
+check('start date: ISO or day-first, anything else is ignored', () => {
+  assert.strictEqual(core.startDayOf('2023-03-29'), '2023-03-29');
+  assert.strictEqual(core.startDayOf('2023-03-29T00:00:00+02:00'), '2023-03-29');
+  assert.strictEqual(core.startDayOf('29/03/2023'), '2023-03-29');
+  assert.strictEqual(core.startDayOf('5/1/2023'), '2023-01-05');
+  assert.strictEqual(core.startDayOf('03/29/2023'), '');
+  assert.strictEqual(core.startDayOf(''), '');
+});
+
 console.log('\n' + passed + ' checks passed');

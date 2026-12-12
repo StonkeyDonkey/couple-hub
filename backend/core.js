@@ -339,6 +339,18 @@ function configFromRows(rows) {
   return cfg;
 }
 
+/** The start date as YYYY-MM-DD, whether the cell holds 2023-03-29, an ISO time, or 29/03/2023 (day first). */
+function startDayOf(v) {
+  v = String(v || '').trim();
+  var iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  if (iso) return iso[0];
+  var dmy = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v);
+  if (dmy && Number(dmy[2]) >= 1 && Number(dmy[2]) <= 12 && Number(dmy[1]) >= 1 && Number(dmy[1]) <= 31) {
+    return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+  }
+  return '';
+}
+
 function publicNames(cfg) {
   return {
     herName: String(cfg.herName || 'Her'),
@@ -792,6 +804,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, buildNotification: buildNotification, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }
