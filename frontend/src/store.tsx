@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError, authed, newId, type Names, type Session } from './api'
 import { idbGet, idbSet } from './db'
+import { createQueue } from './queue'
 import { REACTIONS, type Base, type Comment, type TableName, type Tables } from './types'
 import { t } from './strings'
 
@@ -129,12 +130,21 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   }, [syncNow])
 
   // Optimistic write: show it now, then replace with the server's copy (or undo on error).
+  // Changes to the same row go to the server one after another, in the order she made them.
+  // Otherwise a quick delete (or untick) right after adding can reach the server before the add.
+  const inOrder = useMemo(() => createQueue(), [])
+  const latest = useRef(new Map<string, number>())
+
   const optimistic = useCallback(async <T extends Base>(table: TableName, id: string, local: T | null, request: () => Promise<T>) => {
     const before = dataRef.current[table][id] as Base | undefined
+    const key = table + ':' + id
+    const mine = (latest.current.get(key) || 0) + 1
+    latest.current.set(key, mine)
     if (local) putRows(table, [local])
     try {
-      const saved = await request()
-      putRows(table, [saved])
+      const saved = await inOrder(key, request)
+      // A newer change to this row is still on its way: keep showing that one.
+      if (latest.current.get(key) === mine) putRows(table, [saved])
       return saved
     } catch (e) {
       const cur = { ...dataRef.current[table] } as Record<string, Base>
@@ -144,7 +154,7 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
       handleError(e)
       return null
     }
-  }, [putRows, persist, handleError])
+  }, [putRows, persist, handleError, inOrder])
 
   const save = useCallback(<K extends TableName>(table: K, row: Partial<Tables[K]>) => {
     const id = row.id || newId()

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Private couple hub: notes, memories, budget with bank SMS, reading and TV trackers, to-do",
   "scripts": {
-    "test": "node backend/tests/nbeSmsParser.test.js && node backend/tests/core.test.js && node backend/tests/router.test.js && node frontend/src/money.test.ts && node frontend/src/reading.test.ts"
+    "test": "node backend/tests/nbeSmsParser.test.js && node backend/tests/core.test.js && node backend/tests/router.test.js && node frontend/src/money.test.ts && node frontend/src/reading.test.ts && node frontend/src/queue.test.ts"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1"
