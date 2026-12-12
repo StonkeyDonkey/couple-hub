@@ -373,9 +373,19 @@ function decodeRow(row) {
     if (BOOL_COLUMNS.indexOf(k) >= 0) out[k] = isTrue(v);
     else if (NUMBER_COLUMNS.indexOf(k) >= 0) out[k] = v === '' || v === null || v === undefined ? null : Number(v);
     else if (JSON_COLUMNS.indexOf(k) >= 0) out[k] = parseJson(v, k === 'reactions' ? {} : []);
+    else if (DATE_COLUMNS.indexOf(k) >= 0) out[k] = toDayText(v, k === 'month' ? 7 : 10);
     else out[k] = v === null || v === undefined ? '' : String(v);
   });
   return out;
+}
+
+// Google Sheets sometimes turns "2026-12-12" into a real date, which is read back as
+// "2026-12-12T00:00:00+02:00". These columns only ever hold a day (or a month), so cut it back.
+var DATE_COLUMNS = ['date', 'startedAt', 'finishedAt', 'due', 'memoryDate', 'airdate', 'unlockDate', 'month'];
+function toDayText(v, len) {
+  if (v === null || v === undefined) return '';
+  var s = String(v);
+  return /^\d{4}-\d{2}(-\d{2})?T/.test(s) ? s.slice(0, len) : s;
 }
 
 function encodeValue(k, v) {

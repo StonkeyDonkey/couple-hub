@@ -237,6 +237,12 @@ check('Watch: search, import a show with episodes, tick, reflect', () => {
   assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Told you!' }).data.comments.length, 1);
 });
 
+check('errors say where they came from', () => {
+  const res = post({ action: 'upsert', token: her, table: 'Books', row: { title: 'x', shelf: 'nope' } });
+  assert.strictEqual(res.error, 'bad_input');
+  assert.match(res.detail, /^validateReadWatch core:\d+$/);
+});
+
 check('logout ends the session', () => {
   post({ action: 'logout', token: faris });
   assert.strictEqual(post({ action: 'me', token: faris }).error, 'unauthorized');

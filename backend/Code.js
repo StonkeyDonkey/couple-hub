@@ -11,6 +11,16 @@ function doGet() {
   return json_({ ok: true, data: 'Our Hub API is running' });
 }
 
+/** Where an error came from, e.g. "validateReadWatch core:612", so a message on the phone points at the cause. */
+function errorWhere_(err) {
+  var lines = String((err && err.stack) || '').split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    var m = lines[i].match(/at (\S+) \(?(?:.*\/)?([\w.]+):(\d+)/);
+    if (m && !/^(apiErr|apiError_|Error)$/.test(m[1])) return m[1] + ' ' + m[2].replace(/\.js$/, '') + ':' + m[3];
+  }
+  return '';
+}
+
 function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -18,7 +28,8 @@ function doPost(e) {
   } catch (err) {
     var code = err && err.code ? err.code : 'server_error';
     if (!err || !err.code) console.error(err && err.stack ? err.stack : err);
-    return json_({ ok: false, error: code, detail: code === 'server_error' ? String(err && err.message).slice(0, 200) : undefined });
+    var detail = errorWhere_(err) + (code === 'server_error' ? ' ' + String(err && err.message).slice(0, 160) : '');
+    return json_({ ok: false, error: code, detail: detail.trim() || undefined });
   }
 }
 

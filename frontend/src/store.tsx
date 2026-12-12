@@ -77,7 +77,9 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
 
   const handleError = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.code === 'unauthorized') onUnauthorized()
-    else showToast(e instanceof ApiError && e.code === 'offline' ? t.errors.offline : t.errors.save)
+    else if (e instanceof ApiError && e.code === 'offline') showToast(t.errors.offline)
+    else if (e instanceof ApiError) showToast(t.errors.saveWith(e.code, e.detail))
+    else showToast(t.errors.saveWith('app', e instanceof Error ? e.message.slice(0, 80) : ''))
   }, [onUnauthorized, showToast])
 
   const syncNow = useCallback(async () => {

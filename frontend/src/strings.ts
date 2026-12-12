@@ -23,6 +23,8 @@ export const en = {
   errors: {
     offline: "You're offline — that wasn't saved.",
     save: "Couldn't save that. Try again.",
+    // The code in brackets tells Faris (and Claude) exactly what went wrong.
+    saveWith: (code: string, detail: string) => `Couldn't save that. Try again. (${[code, detail].filter(Boolean).join(' · ')})`,
     photo: "Couldn't use that photo.",
   },
   home: {

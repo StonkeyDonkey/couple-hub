@@ -8,9 +8,11 @@ export type Session = { token: string; user: User; names: Names }
 
 export class ApiError extends Error {
   code: string
-  constructor(code: string) {
+  detail: string
+  constructor(code: string, detail = '') {
     super(code)
     this.code = code
+    this.detail = detail
   }
 }
 
@@ -44,7 +46,7 @@ export async function call<T>(action: string, params: Record<string, unknown> = 
     throw new ApiError('offline')
   }
   const body = await res.json().catch(() => ({ ok: false, error: 'bad_response' }))
-  if (!body.ok) throw new ApiError(body.error || 'unknown')
+  if (!body.ok) throw new ApiError(body.error || 'unknown', body.detail || '')
   return body.data as T
 }
 

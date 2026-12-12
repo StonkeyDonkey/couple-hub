@@ -428,4 +428,15 @@ check('shows, episodes, reflections: checks', () => {
   assert.throws(() => core.buildUpsert('her', 'Reflections', null, { showId: 's', scope: 'show' }), /bad_input/);
 });
 
+check('dates that Sheets turned into date-times are read back as days', () => {
+  const row = core.decodeRow({ id: 'b', title: 'X', shelf: 'reading', startedAt: '2026-12-12T00:00:00+02:00', finishedAt: '',
+    totalPages: '100', currentPage: '5', month: '2026-12-01T00:00:00+02:00', watchedAt: '2026-12-12T20:00:00Z' });
+  assert.strictEqual(row.startedAt, '2026-12-12');
+  assert.strictEqual(row.finishedAt, '');
+  assert.strictEqual(row.month, '2026-12');
+  assert.strictEqual(row.watchedAt, '2026-12-12T20:00:00Z'); // a real time stays
+  // and such a book can now be edited (it was refused before)
+  assert.strictEqual(core.buildUpsert('her', 'Books', Object.assign({ deleted: false }, row), { currentPage: 30 }).currentPage, 30);
+});
+
 console.log('\n' + passed + ' checks passed');
