@@ -1,48 +1,69 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, loadSession, saveSession, type Session } from './api'
+import { idbClear } from './db'
+import { StoreProvider, useStore } from './store'
 import Login from './screens/Login'
 import Home from './screens/Home'
+import Us from './screens/Us'
+import MoodCalendar from './screens/MoodCalendar'
 import TabBar, { type Tab } from './components/TabBar'
 import { t } from './strings'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession)
-  const [tab, setTab] = useState<Tab>('home')
 
-  // Check the saved token is still valid (and refresh names) when the app opens.
+  const logout = useCallback(() => {
+    const s = loadSession()
+    if (s) api.logout(s.token).catch(() => {})
+    saveSession(null)
+    idbClear().catch(() => {})
+    setSession(null)
+  }, [])
+
+  // Check the saved token is still valid when the app opens.
   useEffect(() => {
     if (!session) return
-    api.me(session.token)
-      .then((me) => {
-        const next = { ...session, names: me.names }
-        saveSession(next)
-        setSession(next)
-      })
-      .catch((e) => {
-        if (e instanceof ApiError && e.code === 'unauthorized') logout()
-      })
+    api.me(session.token).catch((e) => {
+      if (e instanceof ApiError && e.code === 'unauthorized') logout()
+    })
   }, [])
 
   function login(s: Session) {
     saveSession(s)
     setSession(s)
-    setTab('home')
-  }
-
-  function logout() {
-    if (session) api.logout(session.token).catch(() => {})
-    saveSession(null)
-    setSession(null)
   }
 
   if (!session) return <Login onLogin={login} />
 
   return (
+    <StoreProvider session={session} onUnauthorized={logout}>
+      <Shell onLogout={logout} />
+    </StoreProvider>
+  )
+}
+
+function Shell({ onLogout }: { onLogout: () => void }) {
+  const { session, toast } = useStore()
+  const [tab, setTab] = useState<Tab>('home')
+  const [calendar, setCalendar] = useState(false)
+
+  function changeTab(next: Tab) {
+    setCalendar(false)
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+
+  let screen
+  if (tab === 'home' && calendar) screen = <MoodCalendar onBack={() => setCalendar(false)} />
+  else if (tab === 'home') screen = <Home onOpenCalendar={() => { setCalendar(true); window.scrollTo(0, 0) }} onOpenUs={() => changeTab('us')} onLogout={onLogout} />
+  else if (tab === 'us') screen = <Us />
+  else screen = <p className="soon">{t.comingSoon}</p>
+
+  return (
     <div className="app">
-      <main className="screen">
-        {tab === 'home' ? <Home session={session} onLogout={logout} /> : <p className="soon">{t.comingSoon}</p>}
-      </main>
-      <TabBar user={session.user} tab={tab} onChange={setTab} />
+      <main className="screen">{screen}</main>
+      {toast && <div className="toast" role="status">{toast}</div>}
+      <TabBar user={session.user} tab={tab} onChange={changeTab} />
     </div>
   )
 }

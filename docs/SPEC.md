@@ -163,7 +163,7 @@ Every row has `id` (short random string), `createdAt`, `updatedAt` (ISO, Cairo t
 |---|---|
 | Config | key, value — `herName` (Menna), `herNickname` (Manmony, used in greetings), `farisName`, `startDate`, `ntfyTopic`, `photosFolderId` |
 | Sessions | tokenHash, user, deviceLabel, lastSeenAt |
-| Notes | author, type (note/memory), text, photoId, memoryDate, pinned, reactions (JSON), replies (JSON) |
+| Notes | author, type (note/memory), text, sticker (emoji), photoId, memoryDate, pinned, reactions (JSON), replies (JSON) |
 | Dates | title, date, emoji, repeatsYearly, kind (anniversary/countdown/birthday) |
 | Letters | author, title, unlockType (date/anytime), unlockDate, body, openedAt |
 | Moods | user, date, mood, note |

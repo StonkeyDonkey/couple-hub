@@ -74,4 +74,87 @@ check('rows and config', () => {
   assert.deepStrictEqual(core.publicNames(cfg), { herName: 'Test', herNickname: 'Test', farisName: 'Faris' });
 });
 
+check('rows decode from text and encode back', () => {
+  const d = core.decodeRow({ id: 'abc', deleted: 'false', pinned: 'TRUE', amount: '12.5', reactions: '{"her":"❤️"}', replies: '', text: 5 });
+  assert.deepStrictEqual(d, { id: 'abc', deleted: false, pinned: true, amount: 12.5, reactions: { her: '❤️' }, replies: [], text: '5' });
+  assert.strictEqual(core.encodeValue('pinned', true), 'true');
+  assert.strictEqual(core.encodeValue('reactions', { her: '❤️' }), '{"her":"❤️"}');
+  assert.strictEqual(core.encodeValue('note', null), '');
+  assert.ok(core.isTrue('true') && core.isTrue(true) && !core.isTrue('false') && !core.isTrue(''));
+});
+
+check('sync: first sync skips deleted rows, later syncs include them', () => {
+  const rows = [
+    { id: '1', updatedAt: '2026-12-12T10:00:00+02:00', deleted: false },
+    { id: '2', updatedAt: '2026-12-12T11:00:00+02:00', deleted: true },
+    { id: '3', updatedAt: '2026-07-12T12:00:00+03:00', deleted: false },
+  ];
+  assert.deepStrictEqual(core.changedSince(rows, '').map(r => r.id), ['1', '3']);
+  // 10:30 Cairo winter time; compares real instants, not text
+  assert.deepStrictEqual(core.changedSince(rows, '2026-12-12T10:30:00+02:00').map(r => r.id), ['2']);
+});
+
+const note = (o) => Object.assign({ id: 'note00001', type: 'note', text: 'hi', author: 'her', deleted: false }, o);
+
+check('new note: server sets the author, keeps a valid client id', () => {
+  const row = core.buildUpsert('faris', 'Notes', null, { id: 'clientId123', type: 'note', text: ' hello ', author: 'her' });
+  assert.strictEqual(row.author, 'faris');
+  assert.strictEqual(row.id, 'clientId123');
+  const bad = core.buildUpsert('faris', 'Notes', null, { id: 'x', type: 'note', text: 'a' });
+  assert.strictEqual(bad.id, null);
+});
+
+check('notes need text, memories need a photo', () => {
+  assert.throws(() => core.buildUpsert('her', 'Notes', null, { type: 'note', text: '  ' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Notes', null, { type: 'memory', text: 'x' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Notes', null, { type: 'other', text: 'x' }), /bad_input/);
+  assert.ok(core.buildUpsert('her', 'Notes', null, { type: 'memory', photoId: 'p1', memoryDate: '2026-02-14' }));
+});
+
+check("partner can pin a note but not edit it", () => {
+  const pinned = core.buildUpsert('faris', 'Notes', note(), { pinned: true, text: 'changed' });
+  assert.strictEqual(pinned.pinned, true);
+  assert.strictEqual(pinned.text, 'hi');
+  assert.strictEqual(core.buildUpsert('her', 'Notes', note(), { text: 'edited' }).text, 'edited');
+  assert.throws(() => core.buildUpsert('her', 'Notes', note({ deleted: true }), { text: 'x' }), /not_found/);
+});
+
+check('only the author can delete a note', () => {
+  assert.ok(core.canRemove('her', 'Notes', note()));
+  assert.ok(!core.canRemove('faris', 'Notes', note()));
+});
+
+check('moods: valid mood and date, user set by server', () => {
+  const m = core.buildUpsert('her', 'Moods', null, { date: '2026-12-12', mood: 'loved', user: 'faris' });
+  assert.strictEqual(m.user, 'her');
+  assert.throws(() => core.buildUpsert('her', 'Moods', null, { date: '2026-12-12', mood: 'angry' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Moods', null, { date: 'today', mood: 'sad' }), /bad_input/);
+  // Faris cannot edit her mood row
+  assert.throws(() => core.buildUpsert('faris', 'Moods', m, { mood: 'sad' }), /forbidden/);
+});
+
+check('upsert refuses tables that are not open for writing', () => {
+  assert.throws(() => core.buildUpsert('faris', 'Todos', null, { text: 'x' }), /forbidden/);
+  assert.throws(() => core.buildUpsert('her', 'Sessions', null, {}), /forbidden/);
+});
+
+check('reactions: one per person, same emoji toggles off', () => {
+  let r = core.toggleReaction({}, 'her', '❤️');
+  r = core.toggleReaction(r, 'faris', '😂');
+  assert.deepStrictEqual(r, { her: '❤️', faris: '😂' });
+  r = core.toggleReaction(r, 'her', '🥰');
+  assert.strictEqual(r.her, '🥰');
+  r = core.toggleReaction(r, 'her', '🥰');
+  assert.ok(!('her' in r));
+  assert.throws(() => core.toggleReaction({}, 'her', '💩'), /bad_input/);
+});
+
+check('replies: trimmed text, empty refused', () => {
+  const list = core.addComment([], 'faris', '  love it ', 'c1', 'now');
+  assert.deepStrictEqual(list, [{ id: 'c1', user: 'faris', text: 'love it', at: 'now' }]);
+  assert.throws(() => core.addComment(list, 'her', '   ', 'c2', 'now'), /bad_input/);
+  assert.strictEqual(core.commentField('Notes'), 'replies');
+  assert.strictEqual(core.commentField('Books'), 'comments');
+});
+
 console.log('\n' + passed + ' checks passed');

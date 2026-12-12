@@ -18,7 +18,7 @@ function doPost(e) {
   } catch (err) {
     var code = err && err.code ? err.code : 'server_error';
     if (!err || !err.code) console.error(err && err.stack ? err.stack : err);
-    return json_({ ok: false, error: code });
+    return json_({ ok: false, error: code, detail: code === 'server_error' ? String(err && err.message).slice(0, 200) : undefined });
   }
 }
 
@@ -26,13 +26,105 @@ function route_(req) {
   switch (req.action) {
     case 'names': return publicNames(getConfig_());
     case 'login': return login_(req);
-    case 'me': {
-      var user = auth_(req);
-      return { user: user, names: publicNames(getConfig_()) };
-    }
     case 'logout': return logout_(req);
+  }
+  var user = auth_(req);
+  switch (req.action) {
+    case 'me': return { user: user, names: publicNames(getConfig_()) };
+    case 'sync': return sync_(user, req);
+    case 'upsert': return upsert_(user, req.table, req.row);
+    case 'remove': return remove_(user, req.table, req.id);
+    case 'react': return react_(user, req.table, req.id, req.emoji);
+    case 'comment': return comment_(user, req.table, req.id, req.text);
+    case 'uploadPhoto': return uploadPhoto_(user, req.base64, req.mime);
+    case 'photo': return photo_(req.photoId);
     default: throw apiError_('unknown_action');
   }
+}
+
+// ---------- data actions ----------
+
+function sync_(user, req) {
+  var now = nowIso_(); // taken before reading, so nothing written meanwhile is missed next time
+  var rows = {};
+  SYNC_TABLES.forEach(function (t) {
+    if (canRead(user, t)) rows[t] = changedSince(readRows_(t), req.since).map(stripRowIndex_);
+  });
+  var cfg = getConfig_();
+  return {
+    now: now,
+    rows: rows,
+    config: { names: publicNames(cfg), startDate: String(cfg.startDate || '').slice(0, 10) }
+  };
+}
+
+function upsert_(user, table, input) {
+  return withLock_(function () {
+    if (!input) throw apiError_('bad_input');
+    var rows = readRows_(table, true);
+    var existing = input.id ? findById_(rows, input.id) : null;
+    if (table === 'Moods' && !existing) {
+      // One mood per person per day: picking again replaces today's mood.
+      existing = rows.filter(function (r) { return r.user === user && r.date === input.date && !r.deleted; })[0] || null;
+    }
+    var row = buildUpsert(user, table, existing, input);
+    return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+function remove_(user, table, id) {
+  return withLock_(function () {
+    var existing = findById_(readRows_(table, true), id);
+    if (!existing) throw apiError_('not_found');
+    if (!canRemove(user, table, existing)) throw apiError_('forbidden');
+    var row = Object.assign({}, existing, { deleted: true });
+    return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+function react_(user, table, id, emoji) {
+  if (!canWrite(user, table, 'react')) throw apiError_('forbidden');
+  return withLock_(function () {
+    var existing = findById_(readRows_(table, true), id);
+    if (!existing || existing.deleted) throw apiError_('not_found');
+    var row = Object.assign({}, existing, { reactions: toggleReaction(existing.reactions, user, emoji) });
+    return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+function comment_(user, table, id, text) {
+  if (!canWrite(user, table, 'comment')) throw apiError_('forbidden');
+  return withLock_(function () {
+    var existing = findById_(readRows_(table, true), id);
+    if (!existing || existing.deleted) throw apiError_('not_found');
+    var field = commentField(table);
+    var row = Object.assign({}, existing);
+    row[field] = addComment(existing[field], user, text, newId_(), nowIso_());
+    return stripRowIndex_(saveRow_(table, row, existing));
+  });
+}
+
+var PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function uploadPhoto_(user, base64, mime) {
+  if (PHOTO_TYPES.indexOf(mime) < 0 || !base64) throw apiError_('bad_input');
+  var folderId = PropertiesService.getScriptProperties().getProperty('PHOTOS_FOLDER_ID');
+  var name = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HHmmss') + '_' + user + '.jpg';
+  var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, name);
+  return { photoId: DriveApp.getFolderById(folderId).createFile(blob).getId() };
+}
+
+function photo_(photoId) {
+  var folderId = PropertiesService.getScriptProperties().getProperty('PHOTOS_FOLDER_ID');
+  var file;
+  try { file = DriveApp.getFileById(String(photoId)); } catch (e) { throw apiError_('not_found'); }
+  // Only files in our photos folder, never anything else in Drive.
+  var parents = file.getParents();
+  var ok = false;
+  while (parents.hasNext()) if (parents.next().getId() === folderId) ok = true;
+  if (!ok) throw apiError_('not_found');
+  var blob = file.getBlob();
+  return { mime: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
 }
 
 // ---------- auth ----------
@@ -79,9 +171,9 @@ function auth_(req) {
   var dCol = header.indexOf('deleted');
   var seenCol = header.indexOf('lastSeenAt');
   for (var r = 1; r < values.length; r++) {
-    if (values[r][hCol] === hash && !values[r][dCol]) {
+    if (values[r][hCol] === hash && !isTrue(values[r][dCol])) {
       // Update "last seen" at most once an hour to keep requests fast.
-      var last = Date.parse(values[r][seenCol]) || 0;
+      var last = Date.parse(cellToText_(values[r][seenCol])) || 0;
       if (Date.now() - last > 60 * 60 * 1000) sheet.getRange(r + 1, seenCol + 1).setValue(nowIso_());
       return values[r][uCol];
     }
@@ -98,7 +190,7 @@ function logout_(req) {
     var header = values[0];
     for (var r = 1; r < values.length; r++) {
       if (values[r][header.indexOf('tokenHash')] === hash) {
-        sheet.getRange(r + 1, header.indexOf('deleted') + 1).setValue(true);
+        sheet.getRange(r + 1, header.indexOf('deleted') + 1).setValue('true');
         sheet.getRange(r + 1, header.indexOf('updatedAt') + 1).setValue(nowIso_());
       }
     }
@@ -124,21 +216,75 @@ function sheet_(name) {
   return s;
 }
 
+/** Raw objects (header -> cell). Used for Config and other private tabs. */
 function readTable_(name) {
-  return rowsToObjects(sheet_(name).getDataRange().getValues());
+  return rowsToObjects(sheet_(name).getDataRange().getValues().map(function (r) { return r.map(cellToText_); }));
 }
 
 function getConfig_() {
   return configFromRows(readTable_('Config'));
 }
 
-function appendRow_(table, obj) {
+var rowsCache__ = {};
+/** Decoded rows with _row = sheet row number. fresh=true re-reads (inside a lock). */
+function readRows_(name, fresh) {
+  if (rowsCache__[name] && !fresh) return rowsCache__[name];
+  var values = sheet_(name).getDataRange().getValues();
+  var rows = [];
+  for (var r = 1; r < values.length; r++) {
+    var o = {};
+    for (var c = 0; c < values[0].length; c++) if (values[0][c]) o[values[0][c]] = cellToText_(values[r][c]);
+    if (!o.id) continue;
+    var d = decodeRow(o);
+    d._row = r + 1;
+    rows.push(d);
+  }
+  rowsCache__[name] = rows;
+  return rows;
+}
+
+function findById_(rows, id) {
+  return rows.filter(function (r) { return r.id === id; })[0] || null;
+}
+
+function stripRowIndex_(row) {
+  var out = Object.assign({}, row);
+  delete out._row;
+  return out;
+}
+
+/** Inserts (existing=null) or overwrites a row. Sets id and timestamps. */
+function saveRow_(table, row, existing) {
   var sheet = sheet_(table);
   var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  // Columns added to TABLES later appear in the Sheet by themselves.
+  var missing = tableColumns(table).filter(function (c) { return header.indexOf(c) < 0; });
+  if (missing.length) {
+    sheet.getRange(1, header.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    header = header.concat(missing);
+  }
   var now = nowIso_();
-  var row = Object.assign({ id: newId_(), createdAt: now, updatedAt: now, deleted: false }, obj);
-  sheet.appendRow(header.map(function (h) { return row[h] === undefined ? '' : row[h]; }));
+  row = Object.assign({}, row);
+  if (!row.id) row.id = newId_();
+  row.createdAt = existing ? existing.createdAt : now;
+  row.updatedAt = now;
+  row.deleted = !!row.deleted;
+  var rowNum = existing ? existing._row : sheet.getLastRow() + 1;
+  var range = sheet.getRange(rowNum, 1, 1, header.length);
+  range.setNumberFormat('@');
+  range.setValues([header.map(function (h) { return h ? encodeValue(h, row[h]) : ''; })]);
+  delete rowsCache__[table];
   return row;
+}
+
+function appendRow_(table, obj) {
+  return saveRow_(table, obj, null);
+}
+
+/** Sheets may hand back Date objects for date-looking cells; turn them back into text. */
+function cellToText_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
+  return v;
 }
 
 function withLock_(fn) {

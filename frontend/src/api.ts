@@ -55,3 +55,27 @@ export const api = {
   me: (token: string) => call<{ user: User; names: Names }>('me', {}, token),
   logout: (token: string) => call<null>('logout', {}, token),
 }
+
+export type SyncResult = {
+  now: string
+  rows: Record<string, Record<string, unknown>[]>
+  config: { names: Names; startDate: string }
+}
+
+/** Calls that need a logged-in token. */
+export function authed(token: string) {
+  return {
+    sync: (since: string) => call<SyncResult>('sync', { since }, token),
+    upsert: <T>(table: string, row: Partial<T>) => call<T>('upsert', { table, row }, token),
+    remove: <T>(table: string, id: string) => call<T>('remove', { table, id }, token),
+    react: <T>(table: string, id: string, emoji: string) => call<T>('react', { table, id, emoji }, token),
+    comment: <T>(table: string, id: string, text: string) => call<T>('comment', { table, id, text }, token),
+    uploadPhoto: (base64: string, mime: string) => call<{ photoId: string }>('uploadPhoto', { base64, mime }, token),
+    photo: (photoId: string) => call<{ mime: string; base64: string }>('photo', { photoId }, token),
+  }
+}
+
+export function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(9))
+  return Array.from(bytes, (b) => 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[b % 62]).join('')
+}

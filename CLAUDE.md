@@ -32,8 +32,13 @@ missing yourself. Check first, install only what's missing, and tell him in one 
 - Everything must stay **free**: no paid servers, databases, APIs or Apple developer account.
 
 ## Commands
-- Parser tests: `npm test` (runs `node backend/tests/nbeSmsParser.test.js`)
+- All tests: `npm test` (parser, core logic and the whole router)
 - Front end: `cd frontend && npm run dev` / `npm run build`
+- Try the app without real data: `node backend/tests/mockServer.js` (real Code.js on fake
+  Google services; test PINs Faris 1111, her 2222), then
+  `cd frontend && VITE_API_URL=http://localhost:8787 npm run dev` (both in `.claude/launch.json`).
+- `backend/tests/router.test.js` runs the whole `doPost` router in Node; add a check there for
+  every new action.
 - Back end: `cd backend && npx clasp push` then
   `npx clasp redeploy <DEPLOYMENT_ID> -d "<note>"` (clasp v3; id in `docs/SETUP.md`) — always redeploy to the **same deployment
   id** so the web app URL never changes (her Shortcut and the front end depend on it).
