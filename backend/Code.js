@@ -61,6 +61,7 @@ function route_(req) {
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user, req.kind || 'heart', req.text);
     case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
+    case 'logPush': return logPush_(user, req);
     case 'testNotify': return { push: pushFor_(user, 'test', user) };
     default: throw apiError_('unknown_action');
   }
@@ -164,6 +165,25 @@ function ntfyTopic_(user) {
 function pushFor_(to, kind, from, text) {
   var n = buildNotification(kind, from, publicNames(getConfig_()), text);
   return { topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL };
+}
+
+/**
+ * The phone reports how each notification send went, into a private "PushLog" tab, so a
+ * failing phone can be looked into. No message words: only the kind of notification.
+ */
+function logPush_(user, req) {
+  var clip = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
+  withLock_(function () {
+    var sh = ss_().getSheetByName('PushLog');
+    if (!sh) {
+      sh = ss_().insertSheet('PushLog');
+      sh.appendRow(['time', 'from', 'what', 'ok', 'code', 'tries', 'ms', 'online', 'app', 'error']);
+      sh.setFrozenRows(1);
+    }
+    sh.appendRow([nowIso_(), user, clip(req.what, 20), req.ok ? 'yes' : 'no', Number(req.code) || 0,
+      Number(req.tries) || 0, Number(req.ms) || 0, req.online ? 'yes' : 'no', clip(req.app, 20), clip(req.error, 200)]);
+  });
+  return null;
 }
 
 /** The heart button and its menu (hugs, kisses, a typed message): at most one every 10 seconds per person. */

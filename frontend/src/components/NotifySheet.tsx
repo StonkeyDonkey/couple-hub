@@ -24,7 +24,7 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
   async function test() {
     try {
       const { push } = await api.testNotify()
-      const p = await sendPush(push)
+      const p = await sendPush(push, 'test', session.token)
       showToast(p.ok ? t.notify.testSent : t.notify.failedCode(p.code))
       setReport(p.ok ? '' : [`HTTP ${p.code}`, p.detail].filter(Boolean).join('\n'))
     } catch (e) {

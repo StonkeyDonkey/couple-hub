@@ -40,7 +40,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     try {
       const r = await api.notify(kind, text)
       if (r.tooSoon || !r.push) { showToast(t.notify.tooSoon); return }
-      const p = await sendPush(r.push)
+      const p = await sendPush(r.push, kind, session.token)
       showToast(p.ok ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(p.code))
     } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
   }

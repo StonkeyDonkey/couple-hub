@@ -310,6 +310,9 @@ check('notifications: the server builds them, the phone sends them; never the wo
   assert.strictEqual(post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' }).data.push.message, 'dinner at 8?');
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'custom', text: '  ' }).error, 'bad_input');
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'shout' }).error, 'bad_input');
+  // the phone reports how a send went
+  assert.strictEqual(post({ action: 'logPush', token: her, what: 'heart', ok: false, code: 0, tries: 2, ms: 830, error: 'Load failed' }).ok, true);
+  assert.strictEqual(post({ action: 'logPush', what: 'heart' }).error, 'unauthorized');
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {

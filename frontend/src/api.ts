@@ -51,7 +51,7 @@ export async function call<T>(action: string, params: Record<string, unknown> = 
   if (!body.ok) throw new ApiError(body.error || 'unknown', body.detail || '')
   // A new note, letter or opened letter comes back with a notification for this phone to send.
   if (body.data && typeof body.data === 'object' && body.data._push) {
-    void sendPush(body.data._push)
+    void sendPush(body.data._push, action === 'openLetter' ? 'letterOpened' : String(params.table || action), token)
     delete body.data._push
   }
   return body.data as T
@@ -65,10 +65,12 @@ export type Push = { topic: string; title: string; message: string; tags: string
  * internet address; this phone's address is ours alone, unlike Google's shared ones.
  * Tries twice. code is ntfy's HTTP status (0 = no answer).
  */
-export async function sendPush(push: Push): Promise<{ ok: boolean; code: number; detail: string }> {
-  let code = 0, detail = ''
+export async function sendPush(push: Push, what = 'push', token?: string): Promise<{ ok: boolean; code: number; detail: string }> {
+  const started = Date.now()
+  let code = 0, detail = '', tries = 0
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 1500))
+    tries++
     try {
       const res = await fetch('https://ntfy.sh/', {
         method: 'POST',
@@ -76,15 +78,21 @@ export async function sendPush(push: Push): Promise<{ ok: boolean; code: number;
         body: JSON.stringify(push),
       })
       code = res.status
-      if (res.ok) return { ok: true, code, detail: '' }
+      if (res.ok) { detail = ''; break }
       detail = (await res.text().catch(() => '')).slice(0, 300)
       if (code >= 400 && code < 500 && code !== 429) break
     } catch (e) {
       code = 0
-      detail = e instanceof Error ? e.message : String(e)
+      detail = `${e instanceof Error ? `${e.name}: ${e.message}` : String(e)} after ${Date.now() - started} ms`
     }
   }
-  return { ok: false, code, detail }
+  const ok = code >= 200 && code < 300
+  // Tell the server how it went (kept in the PushLog tab) so a failing phone can be looked into.
+  if (token) {
+    const app = window.matchMedia('(display-mode: standalone)').matches ? 'home screen' : 'browser'
+    call('logPush', { what, ok, code, tries, ms: Date.now() - started, online: navigator.onLine, app, error: detail }, token).catch(() => {})
+  }
+  return { ok, code, detail }
 }
 
 export const api = {
