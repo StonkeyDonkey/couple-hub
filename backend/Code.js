@@ -178,6 +178,7 @@ function sendNotification_(to, kind, from, text) {
         code = res.getResponseCode();
         detail = code < 300 ? '' : String(res.getContentText()).slice(0, 300);
       } catch (e) { code = 0; detail = String(e).slice(0, 300); }
+      logNotify_(kind, to, attempt + 1, code, !!token, detail);
       if (code >= 200 && code < 300) return { ok: true, code: code };
       if (code >= 400 && code < 500 && code !== 429) break; // our mistake: retrying won't help
     }
@@ -207,6 +208,25 @@ function testNotify_(user) {
     } catch (e) { account = 'could not check the token'; }
   }
   return { sent: r.ok, code: r.code, detail: r.detail || '', account: account };
+}
+
+/**
+ * One line per ntfy attempt in a private "NotifyLog" tab (made the first time), so a failure
+ * can be looked into afterwards: when, what, try number, ntfy's status, whether our ntfy
+ * account token was sent, and ntfy's own error text. Never the message itself.
+ */
+function logNotify_(kind, to, attempt, code, viaToken, detail) {
+  try {
+    withLock_(function () {
+      var sh = ss_().getSheetByName('NotifyLog');
+      if (!sh) {
+        sh = ss_().insertSheet('NotifyLog');
+        sh.appendRow(['time', 'kind', 'to', 'try', 'code', 'viaToken', 'ntfyReply']);
+        sh.setFrozenRows(1);
+      }
+      sh.appendRow([nowIso_(), kind, to, attempt, code, viaToken ? 'yes' : 'no', detail || '']);
+    });
+  } catch (e) { /* logging must never break sending */ }
 }
 
 /** The heart button and its menu (hugs, kisses, a typed message): at most one every 10 seconds per person. */
