@@ -49,7 +49,42 @@ export async function call<T>(action: string, params: Record<string, unknown> = 
   }
   const body = await res.json().catch(() => ({ ok: false, error: 'bad_response' }))
   if (!body.ok) throw new ApiError(body.error || 'unknown', body.detail || '')
+  // A new note, letter or opened letter comes back with a notification for this phone to send.
+  if (body.data && typeof body.data === 'object' && body.data._push) {
+    void sendPush(body.data._push)
+    delete body.data._push
+  }
   return body.data as T
+}
+
+/** A notification built by the server, ready for ntfy.sh. */
+export type Push = { topic: string; title: string; message: string; tags: string[]; click: string }
+
+/**
+ * Sends a notification to ntfy.sh straight from this phone. ntfy.sh's free limits count per
+ * internet address; this phone's address is ours alone, unlike Google's shared ones.
+ * Tries twice. code is ntfy's HTTP status (0 = no answer).
+ */
+export async function sendPush(push: Push): Promise<{ ok: boolean; code: number; detail: string }> {
+  let code = 0, detail = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 1500))
+    try {
+      const res = await fetch('https://ntfy.sh/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(push),
+      })
+      code = res.status
+      if (res.ok) return { ok: true, code, detail: '' }
+      detail = (await res.text().catch(() => '')).slice(0, 300)
+      if (code >= 400 && code < 500 && code !== 429) break
+    } catch (e) {
+      code = 0
+      detail = e instanceof Error ? e.message : String(e)
+    }
+  }
+  return { ok: false, code, detail }
 }
 
 export const api = {
@@ -85,9 +120,9 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
-    notify: (kind: LoveKind = 'heart', text?: string) => call<{ sent: boolean; tooSoon?: boolean; code?: number }>('notify', { kind, text }, token),
+    notify: (kind: LoveKind = 'heart', text?: string) => call<{ tooSoon?: boolean; push?: Push }>('notify', { kind, text }, token),
     notifySettings: () => call<{ topic: string; server: string }>('notifySettings', {}, token),
-    testNotify: () => call<{ sent: boolean; code?: number; detail?: string; account?: string }>('testNotify', {}, token),
+    testNotify: () => call<{ push: Push }>('testNotify', {}, token),
     openLetter: (id: string) => call<Letter>('openLetter', { id }, token),
     importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }

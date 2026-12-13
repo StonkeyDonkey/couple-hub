@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { sendPush } from '../api'
 import { t } from '../strings'
 import { nameOf, partnerOf } from '../people'
 import Sheet from './Sheet'
@@ -22,9 +23,10 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
 
   async function test() {
     try {
-      const r = await api.testNotify()
-      showToast(r.sent ? t.notify.testSent : t.notify.failedCode(r.code ?? 0))
-      setReport([`HTTP ${r.code ?? '?'}`, r.detail, `Account: ${r.account ?? '?'}`].filter(Boolean).join('\n'))
+      const { push } = await api.testNotify()
+      const p = await sendPush(push)
+      showToast(p.ok ? t.notify.testSent : t.notify.failedCode(p.code))
+      setReport(p.ok ? '' : [`HTTP ${p.code}`, p.detail].filter(Boolean).join('\n'))
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       showToast(`${t.notify.failed} (${msg})`)

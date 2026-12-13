@@ -61,7 +61,7 @@ function route_(req) {
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user, req.kind || 'heart', req.text);
     case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
-    case 'testNotify': return testNotify_(user);
+    case 'testNotify': return { push: pushFor_(user, 'test', user) };
     default: throw apiError_('unknown_action');
   }
 }
@@ -103,9 +103,9 @@ function upsert_(user, table, input) {
     created = !existing;
     return stripRowIndex_(saveRow_(table, row, existing));
   });
-  // Notify outside the lock, so a slow ntfy never holds up other writes.
-  if (created && table === 'Notes') sendNotification_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
-  if (created && table === 'Letters') sendNotification_(partnerOfUser(user), 'letter', user);
+  // The phone that saved it sends the push (see pushFor_).
+  if (created && table === 'Notes') saved._push = pushFor_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
+  if (created && table === 'Letters') saved._push = pushFor_(partnerOfUser(user), 'letter', user);
   return saved;
 }
 
@@ -134,7 +134,7 @@ function openLetter_(user, id) {
     firstTime = row !== existing;
     return stripRowIndex_(firstTime ? saveRow_('Letters', row, existing) : existing);
   });
-  if (firstTime) sendNotification_(opened.author, 'letterOpened', user);
+  if (firstTime) opened._push = pushFor_(opened.author, 'letterOpened', user);
   return opened;
 }
 
@@ -155,91 +155,26 @@ function ntfyTopic_(user) {
 }
 
 /**
- * Sends one push. Never throws: a notification failing must not undo what was saved.
- * Returns { ok, code } where code is ntfy's HTTP status (0 = no answer at all).
- * Apps Script shares its internet addresses with many other scripts, so ntfy.sh may
- * rate-limit "us" for someone else's traffic. Signing the request with our own free
- * ntfy account (NTFY_TOKEN in Script Properties) makes the limits ours alone.
+ * The notification for one event, ready to send to ntfy.sh. The server only builds it; the
+ * phone of whoever did the thing sends it. ntfy.sh's free limits count per internet address,
+ * and Apps Script shares its addresses with thousands of other scripts that use up those
+ * limits ("daily message quota reached", "too many auth failures"). A phone's own address
+ * is ours alone.
  */
-function sendNotification_(to, kind, from, text) {
-  var code = 0, detail = '';
-  try {
-    var n = buildNotification(kind, from, publicNames(getConfig_()), text);
-    var opts = {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      payload: JSON.stringify({ topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL })
-    };
-    var token = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN');
-    if (token) opts.headers = { Authorization: 'Bearer ' + token.trim() };
-    for (var attempt = 0; attempt < 2; attempt++) {
-      if (attempt) Utilities.sleep(1500);
-      try {
-        var res = UrlFetchApp.fetch(NTFY_SERVER + '/', opts);
-        code = res.getResponseCode();
-        detail = code < 300 ? '' : String(res.getContentText()).slice(0, 300);
-      } catch (e) { code = 0; detail = String(e).slice(0, 300); }
-      logNotify_(kind, to, attempt + 1, code, !!token, detail);
-      if (code >= 200 && code < 300) return { ok: true, code: code };
-      if (code >= 400 && code < 500 && code !== 429) break; // our mistake: retrying won't help
-    }
-  } catch (e) { detail = String(e).slice(0, 300); }
-  console.warn('ntfy failed: ' + kind + ' to ' + to + ' code ' + code + ' ' + detail);
-  return { ok: false, code: code, detail: detail };
-}
-
-/**
- * "Send me a test": sends a push and reports what ntfy said, plus whether our ntfy account
- * token is in Script Properties and what ntfy.sh thinks of it. Never returns the token.
- */
-function testNotify_(user) {
-  var r = sendNotification_(user, 'test', user);
-  var token = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN');
-  var account = 'no NTFY_TOKEN in Script Properties';
-  if (token) {
-    try {
-      var res = UrlFetchApp.fetch(NTFY_SERVER + '/v1/account', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token.trim() } });
-      if (res.getResponseCode() !== 200) account = 'token refused by ntfy (' + res.getResponseCode() + ')';
-      else {
-        var a = JSON.parse(res.getContentText());
-        var st = a.stats || {};
-        account = 'signed in as ' + (a.username || '?') + (a.tier ? ' (' + (a.tier.name || a.tier.code) + ')' : ' (free)') +
-          (st.messages_remaining !== undefined ? ', ' + st.messages_remaining + ' messages left today' : '');
-      }
-    } catch (e) { account = 'could not check the token'; }
-  }
-  return { sent: r.ok, code: r.code, detail: r.detail || '', account: account };
-}
-
-/**
- * One line per ntfy attempt in a private "NotifyLog" tab (made the first time), so a failure
- * can be looked into afterwards: when, what, try number, ntfy's status, whether our ntfy
- * account token was sent, and ntfy's own error text. Never the message itself.
- */
-function logNotify_(kind, to, attempt, code, viaToken, detail) {
-  try {
-    withLock_(function () {
-      var sh = ss_().getSheetByName('NotifyLog');
-      if (!sh) {
-        sh = ss_().insertSheet('NotifyLog');
-        sh.appendRow(['time', 'kind', 'to', 'try', 'code', 'viaToken', 'ntfyReply']);
-        sh.setFrozenRows(1);
-      }
-      sh.appendRow([nowIso_(), kind, to, attempt, code, viaToken ? 'yes' : 'no', detail || '']);
-    });
-  } catch (e) { /* logging must never break sending */ }
+function pushFor_(to, kind, from, text) {
+  var n = buildNotification(kind, from, publicNames(getConfig_()), text);
+  return { topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL };
 }
 
 /** The heart button and its menu (hugs, kisses, a typed message): at most one every 10 seconds per person. */
 function notify_(user, kind, text) {
   if (!LOVE_KINDS[kind] && kind !== 'custom') throw apiError_('bad_input');
-  if (kind === 'custom') text = cleanLoveText(text); // refuse an empty message before using up the 10 s
+  var push = pushFor_(partnerOfUser(user), kind, user, text); // refuses an empty typed message
   var cache = CacheService.getScriptCache();
   var key = 'heart_' + user;
-  if (cache.get(key)) return { sent: false, tooSoon: true };
+  if (cache.get(key)) return { tooSoon: true };
   cache.put(key, '1', 10);
-  var r = sendNotification_(partnerOfUser(user), kind, user, text);
-  if (!r.ok) cache.remove(key); // let them try again straight away
-  return { sent: r.ok, code: r.code, detail: r.detail || '' };
+  return { push: push };
 }
 
 // ---------- Read and Watch ----------

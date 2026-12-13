@@ -281,60 +281,35 @@ check('letters: a sealed letter never reaches her before it unlocks', () => {
   assert.ok(post({ action: 'upsert', token: her, table: 'Letters', row: { title: 'Open when you miss me', unlockType: 'anytime', body: 'hi' } }).ok);
 });
 
-check('notifications: heart, notes, letters; never the words; one heart per 30 s', () => {
-  gs._ntfy = [];
+check('notifications: the server builds them, the phone sends them; never the words; one heart per 10 s', () => {
   const herTopic = post({ action: 'notifySettings', token: her }).data.topic;
   const hisTopic = post({ action: 'notifySettings', token: faris }).data.topic;
   assert.ok(/^ourhub-[a-f0-9]{32}$/.test(herTopic) && herTopic !== hisTopic);
   assert.strictEqual(post({ action: 'notifySettings', token: her }).data.topic, herTopic); // stays the same
-  assert.strictEqual(post({ action: 'notify', token: faris }).data.sent, true);
-  assert.strictEqual(post({ action: 'notify', token: faris }).data.tooSoon, true);
-  assert.strictEqual(gs._ntfy.length, 1);
-  assert.strictEqual(gs._ntfy[0].topic, herTopic);
-  assert.strictEqual(gs._ntfy[0].title, 'Faris is thinking of you');
-  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'private words' } });
-  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'edited words' } }); // an edit: no second push
-  assert.strictEqual(gs._ntfy.length, 2);
-  assert.strictEqual(gs._ntfy[1].topic, hisTopic);
-  assert.strictEqual(gs._ntfy[1].title, 'A new note from Manmony');
-  post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterNtfy1', title: 'Open when bored', unlockType: 'anytime', body: 'secret letter text' } });
-  post({ action: 'openLetter', token: her, id: 'letterNtfy1' });
-  post({ action: 'openLetter', token: her, id: 'letterNtfy1' }); // opening again: no second push
-  assert.deepStrictEqual(gs._ntfy.slice(2).map((n) => [n.topic, n.title]), [[herTopic, 'Faris wrote you a letter'], [hisTopic, 'Manmony opened your letter']]);
-  const all = JSON.stringify(gs._ntfy);
-  assert.ok(!all.includes('private') && !all.includes('secret') && !all.includes('Open when bored'));
-  assert.ok(post({ action: 'testNotify', token: her }).data.sent);
-  assert.strictEqual(gs._ntfy.at(-1).topic, herTopic);
-  assert.ok(gs._ntfy.every((n) => n.click === 'https://stonkeydonkey.github.io/couple-hub/'));
-  assert.strictEqual(gs._ntfyAuth, undefined); // no ntfy account set: sent without a token
+  const app = 'https://stonkeydonkey.github.io/couple-hub/';
+  assert.deepStrictEqual(post({ action: 'notify', token: faris }).data.push,
+    { topic: herTopic, title: 'Faris is thinking of you', message: 'Sending you love 💗', tags: ['heart'], click: app });
+  assert.deepStrictEqual(post({ action: 'notify', token: faris }).data, { tooSoon: true });
+  const note = post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'private words' } }).data;
+  assert.deepStrictEqual([note._push.topic, note._push.title], [hisTopic, 'A new note from Manmony']);
+  const edit = post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'edited words' } }).data;
+  assert.strictEqual(edit._push, undefined); // an edit: no second push
+  assert.ok(!gs._sheets.Notes._rows()[0].includes('_push')); // never a column in the Sheet
+  const letter = post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterNtfy1', title: 'Open when bored', unlockType: 'anytime', body: 'secret letter text' } }).data;
+  assert.deepStrictEqual([letter._push.topic, letter._push.title], [herTopic, 'Faris wrote you a letter']);
+  const opened = post({ action: 'openLetter', token: her, id: 'letterNtfy1' }).data;
+  assert.deepStrictEqual([opened._push.topic, opened._push.title], [hisTopic, 'Manmony opened your letter']);
+  assert.strictEqual(post({ action: 'openLetter', token: her, id: 'letterNtfy1' }).data._push, undefined); // again: no push
+  const pushes = JSON.stringify([note._push, letter._push, opened._push]);
+  assert.ok(!pushes.includes('private') && !pushes.includes('secret') && !pushes.includes('Open when bored'));
+  assert.strictEqual(post({ action: 'testNotify', token: her }).data.push.topic, herTopic);
   // the heart menu: other kinds and a typed message
   gs.CacheService.getScriptCache().remove('heart_faris');
-  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'kiss' }).data.sent, true);
-  assert.deepStrictEqual([gs._ntfy.at(-1).topic, gs._ntfy.at(-1).title], [herTopic, 'Faris is sending you kisses']);
+  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'kiss' }).data.push.title, 'Faris is sending you kisses');
   gs.CacheService.getScriptCache().remove('heart_faris');
-  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' }).data.sent, true);
-  assert.strictEqual(gs._ntfy.at(-1).message, 'dinner at 8?');
+  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' }).data.push.message, 'dinner at 8?');
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'custom', text: '  ' }).error, 'bad_input');
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'shout' }).error, 'bad_input');
-  // ntfy busy once, then fine: retried and delivered
-  const before = gs._ntfy.length;
-  gs._ntfyCodes = [429, 200];
-  assert.deepStrictEqual(post({ action: 'testNotify', token: her }).data, { sent: true, code: 200, detail: '', account: 'no NTFY_TOKEN in Script Properties' });
-  assert.strictEqual(gs._ntfy.length, before + 1);
-  // ntfy refuses twice: the error code reaches the phone, and the heart can be tapped again at once
-  gs._ntfyCodes = [429, 429];
-  const busy = post({ action: 'notify', token: her }).data;
-  assert.strictEqual(busy.sent, false); assert.strictEqual(busy.code, 429); assert.ok(busy.detail.includes('42901'));
-  gs._ntfyCodes = [];
-  assert.strictEqual(post({ action: 'notify', token: her }).data.sent, true);
-  // with our own ntfy account the request is signed
-  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', ' tk_test\n'); // pasted with stray spaces
-  const signed = post({ action: 'testNotify', token: her }).data;
-  assert.strictEqual(gs._ntfyAuth, 'Bearer tk_test');
-  assert.strictEqual(signed.account, 'signed in as ourhub (free), 249 messages left today');
-  assert.ok(!JSON.stringify(signed).includes('tk_test')); // the token never goes to the phone
-  gs.PropertiesService.getScriptProperties().setProperty('NTFY_TOKEN', 'tk_wrong');
-  assert.strictEqual(post({ action: 'testNotify', token: her }).data.account, 'token refused by ntfy (401)');
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {

@@ -11,7 +11,7 @@ import MoodPicker from '../components/MoodPicker'
 import { Confetti, useBurst } from '../components/Burst'
 import NotifySheet from '../components/NotifySheet'
 import LoveSheet from '../components/LoveSheet'
-import type { LoveKind } from '../api'
+import { sendPush, type LoveKind } from '../api'
 import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
@@ -39,7 +39,9 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     navigator.vibrate?.(30)
     try {
       const r = await api.notify(kind, text)
-      showToast(r.tooSoon ? t.notify.tooSoon : r.sent ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(r.code ?? 0))
+      if (r.tooSoon || !r.push) { showToast(t.notify.tooSoon); return }
+      const p = await sendPush(r.push)
+      showToast(p.ok ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(p.code))
     } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
   }
 
