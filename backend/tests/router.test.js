@@ -9,7 +9,7 @@ const gs = createContext();
 gs.setup();
 gs._props.FARIS_PIN = '1111';
 gs._props.HER_PIN = '2222';
-const post = gs.post;
+const post = (req) => gs.post({ v: 2, ...req }); // as today's app sends it
 let her, faris;
 
 check('setup makes every tab and the default config', () => {
@@ -313,6 +313,14 @@ check('notifications: the server builds them, the phone sends them; never the wo
   // the phone reports how a send went
   assert.strictEqual(post({ action: 'logPush', token: her, what: 'heart', ok: false, code: 0, tries: 2, ms: 830, error: 'Load failed' }).ok, true);
   assert.strictEqual(post({ action: 'logPush', what: 'heart' }).error, 'unauthorized');
+  // a phone still on the old app (no "v"): the server sends for it and answers the old way
+  gs._ntfy = [];
+  gs.CacheService.getScriptCache().remove('heart_her');
+  assert.deepStrictEqual(gs.post({ action: 'notify', token: her }).data, { sent: true, code: 200 });
+  assert.deepStrictEqual(gs.post({ action: 'notify', token: her }).data, { sent: false, tooSoon: true });
+  const oldNote = gs.post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteOldApp1', type: 'note', text: 'hi' } }).data;
+  assert.strictEqual(oldNote._push, undefined);
+  assert.deepStrictEqual(gs._ntfy.map((n) => [n.topic, n.title]), [[hisTopic, 'Manmony is thinking of you'], [hisTopic, 'A new note from Manmony']]);
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {

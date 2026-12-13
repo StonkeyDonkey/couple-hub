@@ -42,7 +42,7 @@ export async function call<T>(action: string, params: Record<string, unknown> = 
     res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token, ...params }),
+      body: JSON.stringify({ action, token, v: 2, ...params }),
     })
   } catch {
     throw new ApiError('offline')

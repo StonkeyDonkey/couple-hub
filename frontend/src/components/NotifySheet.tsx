@@ -47,6 +47,7 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
       <button className="primary-button wide" onClick={test} disabled={!topic}>🔔 {t.notify.test}</button>
       {report && <><p className="muted small">{t.notify.report}</p><pre className="topic-box notify-report">{report}</pre></>}
       <p className="muted small">{t.notify.privacy}</p>
+      <p className="muted small center">{t.notify.version(__BUILD__)}</p>
     </Sheet>
   )
 }

@@ -113,6 +113,7 @@ export const en = {
       : code === 0 ? "ntfy didn't answer (error 0). Try again."
       : `ntfy refused it (error ${code}). Try again.`,
     report: 'What ntfy said (screenshot this if it keeps failing):',
+    version: (b: string) => `App version: ${b}`,
     setup: 'Notifications',
     title: 'Get notifications',
     intro: (name: string) => `Get a buzz when ${name} leaves a note, writes or opens a letter, or taps “Thinking of you”. It uses the free ntfy app.`,

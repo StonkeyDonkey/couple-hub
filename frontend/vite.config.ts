@@ -6,8 +6,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 // The deploy workflow sets BASE_PATH to "/<repo>/"; locally it is "/".
 const base = process.env.BASE_PATH || '/'
 
+// When this copy of the app was built, shown in the Notifications sheet so a phone's version can be checked.
+const build = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 export default defineConfig({
   base,
+  define: { __BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
     VitePWA({

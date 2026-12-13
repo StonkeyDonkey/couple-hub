@@ -41,6 +41,11 @@ function route_(req) {
     case 'sms': return sms_(req);
   }
   var user = auth_(req);
+  var out = routeUser_(user, req);
+  return req.v >= 2 ? out : forOldApp_(out);
+}
+
+function routeUser_(user, req) {
   switch (req.action) {
     case 'me': return { user: user, names: publicNames(getConfig_()) };
     case 'sync': return sync_(user, req);
@@ -153,6 +158,26 @@ function ntfyTopic_(user) {
     props.setProperty(key, topic);
   }
   return topic;
+}
+
+/**
+ * A phone still running an app from before 13 Dec 2026 (it sends no "v") doesn't know it
+ * should send notifications itself, so the server sends them for it, as it used to, and
+ * answers in the old shape. Can go once both phones have updated.
+ */
+function forOldApp_(out) {
+  if (!out || typeof out !== 'object') return out;
+  if (out._push) { serverSend_(out._push); delete out._push; return out; }
+  if (out.tooSoon) return { sent: false, tooSoon: true };
+  if (out.push) { var r = serverSend_(out.push); return { sent: r.ok, code: r.code }; }
+  return out;
+}
+
+function serverSend_(push) {
+  try {
+    var code = UrlFetchApp.fetch(NTFY_SERVER + '/', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(push) }).getResponseCode();
+    return { ok: code >= 200 && code < 300, code: code };
+  } catch (e) { return { ok: false, code: 0 }; }
 }
 
 /**
