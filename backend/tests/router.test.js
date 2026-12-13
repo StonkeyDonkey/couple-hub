@@ -307,6 +307,15 @@ check('notifications: heart, notes, letters; never the words; one heart per 30 s
   assert.strictEqual(gs._ntfy.at(-1).topic, herTopic);
   assert.ok(gs._ntfy.every((n) => n.click === 'https://stonkeydonkey.github.io/couple-hub/'));
   assert.strictEqual(gs._ntfyAuth, undefined); // no ntfy account set: sent without a token
+  // the heart menu: other kinds and a typed message
+  gs.CacheService.getScriptCache().remove('heart_faris');
+  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'kiss' }).data.sent, true);
+  assert.deepStrictEqual([gs._ntfy.at(-1).topic, gs._ntfy.at(-1).title], [herTopic, 'Faris is sending you kisses']);
+  gs.CacheService.getScriptCache().remove('heart_faris');
+  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' }).data.sent, true);
+  assert.strictEqual(gs._ntfy.at(-1).message, 'dinner at 8?');
+  assert.strictEqual(post({ action: 'notify', token: her, kind: 'custom', text: '  ' }).error, 'bad_input');
+  assert.strictEqual(post({ action: 'notify', token: her, kind: 'shout' }).error, 'bad_input');
   // ntfy busy once, then fine: retried and delivered
   const before = gs._ntfy.length;
   gs._ntfyCodes = [429, 200];

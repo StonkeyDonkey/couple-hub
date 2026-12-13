@@ -507,3 +507,22 @@ button.star { font-size: 1.9rem; min-width: var(--tap); min-height: var(--tap); 
 }
 
 .notify-report { white-space: pre-wrap; word-break: break-word; font-size: 13px; text-align: left; user-select: text; -webkit-user-select: text; }
+
+.heart-row { display: flex; gap: 10px; margin: 14px 0; align-items: stretch; }
+.heart-row .heart-button { margin: 0; flex: 1; }
+.heart-more {
+  min-width: 72px; border: 2px solid var(--rose); border-radius: 999px; background: #fff; color: var(--rose);
+  font: inherit; font-size: 22px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+}
+.heart-more span { font-size: 12px; }
+.heart-more:active { transform: scale(0.95); }
+.love-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.love-option {
+  min-height: 56px; border: none; border-radius: 16px; background: #ffe3ec; color: inherit; font: inherit; font-weight: 700; padding: 8px 10px;
+}
+.love-option:active { transform: scale(0.96); background: #ffd0e0; }
+.love-custom { margin-top: 6px; }
+.love-custom .input { flex: 1; min-width: 0; }
+
+.note-counts-line { text-align: center; font-weight: 700; color: var(--rose); margin: 4px 0 12px; }
+.month-head { margin: 18px 0 8px; font-size: 16px; color: var(--rose); }

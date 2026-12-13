@@ -59,7 +59,7 @@ function route_(req) {
     case 'searchShows': return searchShows_(req.q);
     case 'importShow': return importShow_(user, req.tvmazeId);
     case 'openLetter': return openLetter_(user, req.id);
-    case 'notify': return notify_(user);
+    case 'notify': return notify_(user, req.kind || 'heart', req.text);
     case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
     case 'testNotify': return testNotify_(user);
     default: throw apiError_('unknown_action');
@@ -161,10 +161,10 @@ function ntfyTopic_(user) {
  * rate-limit "us" for someone else's traffic. Signing the request with our own free
  * ntfy account (NTFY_TOKEN in Script Properties) makes the limits ours alone.
  */
-function sendNotification_(to, kind, from) {
+function sendNotification_(to, kind, from, text) {
   var code = 0, detail = '';
   try {
-    var n = buildNotification(kind, from, publicNames(getConfig_()));
+    var n = buildNotification(kind, from, publicNames(getConfig_()), text);
     var opts = {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       payload: JSON.stringify({ topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL })
@@ -209,14 +209,16 @@ function testNotify_(user) {
   return { sent: r.ok, code: r.code, detail: r.detail || '', account: account };
 }
 
-/** The "thinking of you" button: at most one every 30 seconds per person. */
-function notify_(user) {
+/** The heart button and its menu (hugs, kisses, a typed message): at most one every 10 seconds per person. */
+function notify_(user, kind, text) {
+  if (!LOVE_KINDS[kind] && kind !== 'custom') throw apiError_('bad_input');
+  if (kind === 'custom') text = cleanLoveText(text); // refuse an empty message before using up the 10 s
   var cache = CacheService.getScriptCache();
   var key = 'heart_' + user;
   if (cache.get(key)) return { sent: false, tooSoon: true };
-  cache.put(key, '1', 30);
-  var r = sendNotification_(partnerOfUser(user), 'heart', user);
-  if (!r.ok) cache.remove(key); // let her try again straight away
+  cache.put(key, '1', 10);
+  var r = sendNotification_(partnerOfUser(user), kind, user, text);
+  if (!r.ok) cache.remove(key); // let them try again straight away
   return { sent: r.ok, code: r.code, detail: r.detail || '' };
 }
 

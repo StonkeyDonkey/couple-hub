@@ -3,6 +3,7 @@ import type { Letter } from './types'
 
 export type User = 'faris' | 'her'
 
+export type LoveKind = 'heart' | 'hug' | 'kiss' | 'hold' | 'kissYou' | 'miss' | 'custom'
 export type Names = { herName: string; herNickname: string; farisName: string }
 
 export type Session = { token: string; user: User; names: Names }
@@ -84,7 +85,7 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
-    notify: () => call<{ sent: boolean; tooSoon?: boolean; code?: number }>('notify', {}, token),
+    notify: (kind: LoveKind = 'heart', text?: string) => call<{ sent: boolean; tooSoon?: boolean; code?: number }>('notify', { kind, text }, token),
     notifySettings: () => call<{ topic: string; server: string }>('notifySettings', {}, token),
     testNotify: () => call<{ sent: boolean; code?: number; detail?: string; account?: string }>('testNotify', {}, token),
     openLetter: (id: string) => call<Letter>('openLetter', { id }, token),

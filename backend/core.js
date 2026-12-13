@@ -432,11 +432,30 @@ function senderName(user, names) {
   return user === 'faris' ? names.farisName : (names.herNickname || names.herName);
 }
 
-/** Title, message and ntfy tags (emoji names) for one event. */
-function buildNotification(kind, from, names) {
+/** The love messages the heart menu can send: [title after the name, message, ntfy emoji tag]. */
+var LOVE_KINDS = {
+  heart: [' is thinking of you', 'Sending you love 💗', 'heart'],
+  hug: [' is sending you hugs', '🤗🤗🤗', 'hugs'],
+  kiss: [' is sending you kisses', '😘😘😘', 'kissing_heart'],
+  hold: [' wants to hold you', '🫂💗', 'people_hugging'],
+  kissYou: [' wants to kiss you', '💋', 'kiss'],
+  miss: [' misses you', '🥺💗', 'pleading_face']
+};
+var LOVE_TEXT_MAX = 120;
+
+/** A typed love message made safe for one notification line: single spaces, at most 120 characters. */
+function cleanLoveText(text) {
+  var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!t) throw apiErr('bad_input');
+  return Array.from(t).slice(0, LOVE_TEXT_MAX).join('');
+}
+
+/** Title, message and ntfy tags (emoji names) for one event. text is only for kind 'custom'. */
+function buildNotification(kind, from, names, text) {
   var n = senderName(from, names);
+  if (LOVE_KINDS[kind]) return { title: n + LOVE_KINDS[kind][0], message: LOVE_KINDS[kind][1], tags: [LOVE_KINDS[kind][2]] };
+  if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text), tags: ['love_letter'] };
   var all = {
-    heart: { title: n + ' is thinking of you', message: 'Sending you love 💗', tags: ['heart'] },
     note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌', tags: ['love_letter'] },
     memory: { title: 'A new memory from ' + n, message: 'Open Our Hub to see it 📸', tags: ['camera'] },
     letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️', tags: ['envelope'] },
@@ -804,6 +823,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, LOVE_KINDS: LOVE_KINDS, cleanLoveText: cleanLoveText, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }

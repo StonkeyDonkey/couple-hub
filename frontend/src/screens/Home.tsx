@@ -10,6 +10,8 @@ import Avatar from '../components/Avatar'
 import MoodPicker from '../components/MoodPicker'
 import { Confetti, useBurst } from '../components/Burst'
 import NotifySheet from '../components/NotifySheet'
+import LoveSheet from '../components/LoveSheet'
+import type { LoveKind } from '../api'
 import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
@@ -25,13 +27,18 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
   const partnerMood = useTodayMood(partner)
   const [editingMood, setEditingMood] = useState(false)
   const [notifySetup, setNotifySetup] = useState(false)
+  const [loveMenu, setLoveMenu] = useState(false)
   const { fire, layer } = useBurst()
 
-  async function sendHeart(e: React.MouseEvent) {
+  function sendHeart(e: React.MouseEvent) {
     fire(e.clientX, e.clientY, '💗')
+    sendLove('heart')
+  }
+
+  async function sendLove(kind: LoveKind, text?: string) {
     navigator.vibrate?.(30)
     try {
-      const r = await api.notify()
+      const r = await api.notify(kind, text)
       showToast(r.tooSoon ? t.notify.tooSoon : r.sent ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(r.code ?? 0))
     } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
   }
@@ -75,7 +82,10 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
         </div>
       </section>
 
-      <button className="heart-button" onClick={sendHeart}>💗 {t.notify.heart}</button>
+      <div className="heart-row">
+        <button className="heart-button" onClick={sendHeart}>💗 {t.notify.heart}</button>
+        <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}>💞<span>{t.notify.more}</span></button>
+      </div>
 
       <section className="card days-card">
         {days > 0 ? (
@@ -151,6 +161,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
       {!standalone && <p className="muted small center">{t.home.installTip}</p>}
       <button className="secondary-button wide" onClick={() => setNotifySetup(true)}>🔔 {t.notify.setup}</button>
       <div className="center"><button className="link-button" onClick={onLogout}>{t.logout}</button></div>
+      {loveMenu && <LoveSheet onSend={sendLove} onClose={() => setLoveMenu(false)} />}
       {notifySetup && <NotifySheet onClose={() => setNotifySetup(false)} />}
       {layer}
 
