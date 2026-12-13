@@ -70,7 +70,11 @@ missing yourself. Check first, install only what's missing, and tell him in one 
   small reads; cache the Sheet and header maps per request.
 - Deployment settings: execute as the owner, access "Anyone" (the token check is the security).
 - The Shortcut sends `Content-Type: application/json`; read it from `e.postData.contents`.
-- External APIs (TVmaze, Open Library, ntfy) are called from Apps Script with `UrlFetchApp`.
+- External APIs (TVmaze, Open Library) are called from Apps Script with `UrlFetchApp`.
+- ntfy is NOT called from Apps Script: ntfy.sh's free limits count per IP (free accounts too),
+  and Google's shared IPs are always over them (429 "daily message quota reached" / "too many
+  auth failures"). The server builds the push (`pushFor_`, returned as `push` or a row's
+  `_push`) and the sender's phone posts it to ntfy.sh (`sendPush` in `frontend/src/api.ts`).
 
 ## Repo layout
 ```
