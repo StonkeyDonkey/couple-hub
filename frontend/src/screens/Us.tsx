@@ -8,6 +8,7 @@ import NoteDetail from '../components/NoteDetail'
 import Composer from '../components/Composer'
 import Countdowns from '../components/us/Countdowns'
 import Letters from '../components/us/Letters'
+import Icon from '../components/Icon'
 
 const BOARD_DAYS = 2
 
@@ -37,7 +38,7 @@ export default function Us({ section, onSection }: { section: UsSection; onSecti
   // Compare as times, not text: dates are saved with a +02:00 offset or as UTC.
   const cutoff = Date.now() - BOARD_DAYS * 86400000
   const board = all.filter((n) => n.pinned || Date.parse(n.createdAt) >= cutoff)
-  const sent = (u: 'faris' | 'her') => all.filter((n) => n.author === u && n.type === 'note').length
+  const sent = (u: 'faris' | 'her') => all.filter((n) => n.author === u).length // written and photo notes
   const months = byMonth(all)
 
   return (
@@ -46,8 +47,8 @@ export default function Us({ section, onSection }: { section: UsSection; onSecti
         <h1>{t.us.title}</h1>
         {section === 'board' && (
           <div className="row">
-            <button className="primary-button" onClick={() => setComposing('note')}>💌 {t.us.newNote}</button>
-            <button className="primary-button" onClick={() => setComposing('memory')}>📸 {t.us.newMemory}</button>
+            <button className="primary-button" onClick={() => setComposing('note')}><Icon name="pen" size={18} />{t.us.newNote}</button>
+            <button className="primary-button" onClick={() => setComposing('memory')}><Icon name="camera" size={18} />{t.us.newMemory}</button>
           </div>
         )}
       </div>

@@ -5,6 +5,7 @@ import { todayCairo } from '../../dates'
 import { t } from '../../strings'
 import type { Shelf } from '../../types'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 export default function AddBookSheet({ shelf: startShelf, onClose, onAdded }: { shelf: Shelf; onClose: () => void; onAdded: (id: string) => void }) {
   const { api, save } = useStore()
@@ -49,7 +50,7 @@ export default function AddBookSheet({ shelf: startShelf, onClose, onAdded }: { 
             {(hits || []).map((h) => (
               <li key={h.key}>
                 <button className="hit" onClick={() => add(h)}>
-                  {h.coverUrl ? <img className="hit-cover" src={h.coverUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden" }} /> : <span className="hit-cover blank" aria-hidden>📖</span>}
+                  {h.coverUrl ? <img className="hit-cover" src={h.coverUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden" }} /> : <span className="hit-cover blank" aria-hidden><Icon name="book" size={20} /></span>}
                   <span className="grow">
                     <strong className="block">{h.title}</strong>
                     <span className="muted small">{[h.author, h.year, h.totalPages ? `${h.totalPages} p.` : ''].filter(Boolean).join(' · ')}</span>

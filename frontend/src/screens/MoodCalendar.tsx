@@ -5,6 +5,7 @@ import { monthDays, monthLabel, shiftMonth, todayCairo, weekdayIndex } from '../
 import { nameOf } from '../people'
 import type { User } from '../api'
 import type { Mood } from '../types'
+import MoodFace from '../components/MoodFace'
 
 function Month({ user, ym, moods }: { user: User; ym: string; moods: Mood[] }) {
   const { names } = useStore()
@@ -23,7 +24,7 @@ function Month({ user, ym, moods }: { user: User; ym: string; moods: Mood[] }) {
             <div key={d} className={d === today ? 'cal-day today' : 'cal-day'}
               title={m ? `${t.moods[m.mood]}${m.note ? ' — ' + m.note : ''}` : t.calendar.noMood}>
               <span className="cal-num">{Number(d.slice(8))}</span>
-              <span className="cal-mood" aria-label={m ? t.moods[m.mood] : t.calendar.noMood}>{m ? t.moodEmoji[m.mood] : ''}</span>
+              <span className="cal-mood" aria-label={m ? t.moods[m.mood] : t.calendar.noMood}>{m ? <MoodFace mood={m.mood} size={26} /> : ''}</span>
             </div>
           )
         })}

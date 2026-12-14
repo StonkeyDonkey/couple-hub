@@ -3,6 +3,7 @@ import { useStore } from '../../store'
 import { newId, type ShowHit } from '../../api'
 import { t } from '../../strings'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 export default function AddShowSheet({ onClose, onAdded }: { onClose: () => void; onAdded: (showId: string) => void }) {
   const { api, data, save, syncNow, showToast } = useStore()
@@ -49,7 +50,7 @@ export default function AddShowSheet({ onClose, onAdded }: { onClose: () => void
             {(hits || []).map((h) => (
               <li key={h.tvmazeId}>
                 <button className="hit" onClick={() => add(h)} disabled={state === 'adding'}>
-                  {h.posterUrl ? <img className="hit-cover" src={h.posterUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden" }} /> : <span className="hit-cover blank" aria-hidden>📺</span>}
+                  {h.posterUrl ? <img className="hit-cover" src={h.posterUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden" }} /> : <span className="hit-cover blank" aria-hidden><Icon name="tv" size={20} /></span>}
                   <span className="grow">
                     <strong className="block">{h.title}</strong>
                     <span className="muted small">{[h.year, h.network].filter(Boolean).join(' · ')}</span>

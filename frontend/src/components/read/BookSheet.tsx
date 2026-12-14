@@ -10,6 +10,7 @@ import Cover from '../Cover'
 import Stars from '../Stars'
 import Thread, { HeartButton } from '../Thread'
 import { startTimer, stopTimer, useTimer } from './timer'
+import Icon from '../Icon'
 
 type Mode = { kind: 'view' } | { kind: 'log'; minutes: number } | { kind: 'finish' }
 
@@ -35,7 +36,7 @@ function BookView({ book, canEdit, onClose, onLog, onFinish }: { book: Book; can
   return (
     <Sheet title={book.title} onClose={onClose}>
       <div className="book-head">
-        <Cover url={book.coverUrl} emoji="📖" big />
+        <Cover url={book.coverUrl} kind="book" big />
         <div className="grow">
           {book.author && <div className="strong">{book.author}</div>}
           <div className="muted small">{t.read.shelves[book.shelf]}{book.startedAt ? ` · ${t.read.startedOn(formatDay(book.startedAt))}` : ''}</div>
@@ -81,7 +82,7 @@ function BookView({ book, canEdit, onClose, onLog, onFinish }: { book: Book; can
             {mySessions.slice(0, 20).map((s) => (
               <li key={s.id} className="list-line">
                 <span className="grow small">{formatDay(s.date)} · {[s.minutes ? t.read.minutes(s.minutes) : '', s.toPage !== null ? `p. ${s.fromPage ?? '?'}–${s.toPage}` : ''].filter(Boolean).join(' · ')}</span>
-                {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => remove('ReadingSessions', s.id)}>🗑️</button>}
+                {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => remove('ReadingSessions', s.id)}><Icon name="trash" /></button>}
               </li>
             ))}
           </ul>
@@ -96,7 +97,7 @@ function BookView({ book, canEdit, onClose, onLog, onFinish }: { book: Book; can
               <button key={s} className="seg-btn" onClick={() => save('Books', { id: book.id, shelf: s, ...(s === 'reading' && !book.startedAt ? { startedAt: todayCairo() } : {}), finishedAt: '' })}>{t.read.shelves[s]}</button>
             ))}
             {book.shelf !== 'finished' && <button className="seg-btn active" onClick={onFinish}>{t.read.finish}</button>}
-            {book.shelf === 'finished' && <button className="seg-btn" onClick={onFinish}>✎ {t.read.reflection}</button>}
+            {book.shelf === 'finished' && <button className="seg-btn" onClick={onFinish}><Icon name="pen" size={16} />{t.read.reflection}</button>}
           </div>
           <div className="center">
             <button className="danger-button" onClick={() => { if (confirm(t.read.deleteBook)) { remove('Books', book.id); onClose() } }}>{t.delete}</button>
@@ -127,7 +128,7 @@ function Notes({ book, canEdit }: { book: Book; canEdit: boolean }) {
           <p dir="auto">{n.text}</p>
           <div className="row tight">
             <span className="muted tiny grow">{n.page !== null ? `${t.read.page} ${n.page}` : ''}</span>
-            {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.read.deleteNote) && remove('BookNotes', n.id)}>🗑️</button>}
+            {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.read.deleteNote) && remove('BookNotes', n.id)}><Icon name="trash" /></button>}
           </div>
         </div>
       ))}

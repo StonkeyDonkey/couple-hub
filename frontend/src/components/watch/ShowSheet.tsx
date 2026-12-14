@@ -9,6 +9,7 @@ import Sheet from '../Sheet'
 import Cover from '../Cover'
 import Stars from '../Stars'
 import Thread, { HeartButton } from '../Thread'
+import Icon from '../Icon'
 
 type Target = { scope: Reflection['scope']; season: number | null; number: number | null }
 
@@ -38,7 +39,7 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
   return (
     <Sheet title={show.title} onClose={onClose}>
       <div className="book-head">
-        <Cover url={show.posterUrl} emoji="📺" big />
+        <Cover url={show.posterUrl} kind="tv" big />
         <div className="grow">
           <div className="muted small">{t.watch.statuses[show.status]}{eps.length ? ` · ${watched}/${eps.length}` : ''}</div>
           {eps.length > 0 && <div className="progress"><div className="progress-fill" style={{ width: `${Math.round((watched / eps.length) * 100)}%` }} /></div>}
@@ -78,7 +79,7 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
                       <input type="checkbox" checked={!!e.watchedAt} disabled={!canEdit} onChange={(ev) => tickEpisode(save, e, ev.target.checked)} />
                       <span><span className="muted tiny">{e.number}.</span> {e.title || t.watch.episodeLabel(e.season, e.number)}</span>
                     </label>
-                    {canEdit && <button className="icon-button" aria-label={t.watch.reflect} onClick={() => onReflect({ scope: 'episode', season: e.season, number: e.number })}>✍️</button>}
+                    {canEdit && <button className="icon-button" aria-label={t.watch.reflect} onClick={() => onReflect({ scope: 'episode', season: e.season, number: e.number })}><Icon name="pen" /></button>}
                   </li>
                 ))}
               </ul>
@@ -87,7 +88,7 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
                   {g.watched < g.episodes.length
                     ? <button className="secondary-button grow" onClick={() => g.episodes.filter((e) => !e.watchedAt).forEach((e) => tickEpisode(save, e, true))}>{t.watch.markSeason}</button>
                     : <button className="secondary-button grow" onClick={() => g.episodes.forEach((e) => tickEpisode(save, e, false))}>{t.watch.unmarkSeason}</button>}
-                  <button className="secondary-button" onClick={() => onReflect({ scope: 'season', season: g.season, number: null })}>✍️ {t.watch.scope.season}</button>
+                  <button className="secondary-button" onClick={() => onReflect({ scope: 'season', season: g.season, number: null })}><Icon name="pen" size={16} />{t.watch.scope.season}</button>
                 </div>
               )}
             </>
@@ -108,7 +109,7 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
           <div className="row tight">
             <HeartButton table="Reflections" row={r} />
             <span className="grow" />
-            {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.watch.deleteReflection) && remove('Reflections', r.id)}>🗑️</button>}
+            {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.watch.deleteReflection) && remove('Reflections', r.id)}><Icon name="trash" /></button>}
           </div>
           <Thread table="Reflections" row={r} />
         </article>

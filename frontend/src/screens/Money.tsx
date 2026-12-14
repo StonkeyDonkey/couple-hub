@@ -17,6 +17,7 @@ import PasteSheet from '../components/money/PasteSheet'
 import BalanceSheet from '../components/money/BalanceSheet'
 import RulesSheet from '../components/money/RulesSheet'
 import UnparsedSheet from '../components/money/UnparsedSheet'
+import Icon from '../components/Icon'
 
 type Kind = 'all' | 'card' | 'transfer' | 'cash' | 'fees' | 'manual' | 'in'
 const KIND_OF: Record<string, Kind> = {
@@ -94,16 +95,16 @@ export default function Money() {
 
       {sortCount > 0 && (
         <button className="card sort-banner" onClick={() => setOpen({ kind: 'sort' })}>
-          <span aria-hidden>📥</span><strong className="grow">{t.sms.toSortCount(sortCount)}</strong><span aria-hidden>›</span>
+          <Icon name="inbox" /><strong className="grow">{t.sms.toSortCount(sortCount)}</strong><Icon name="chevronRight" size={18} />
         </button>
       )}
 
       <div className="money-tiles">
         <button className="card tile" onClick={() => setOpen({ kind: 'wallet' })}>
-          <span className="muted tiny">💵 {t.sms.wallet}</span><strong>{formatEGP(wallet)}</strong>
+          <span className="muted tiny with-icon"><Icon name="cash" size={14} />{t.sms.wallet}</span><strong>{formatEGP(wallet)}</strong>
         </button>
         <button className="card tile" onClick={() => canEdit && setOpen({ kind: 'balance' })}>
-          <span className="muted tiny">🏦 {t.sms.lastBalance}</span>
+          <span className="muted tiny with-icon"><Icon name="bank" size={14} />{t.sms.lastBalance}</span>
           <strong>{balance ? formatEGP(balance.balanceAfter!) : '—'}</strong>
           {balance && <span className="muted tiny">{formatDay(balance.date)}{canEdit ? ` · ${t.sms.checkBalance}` : ''}</span>}
         </button>
@@ -111,17 +112,17 @@ export default function Money() {
 
       {!canEdit && unparsed > 0 && (
         <button className="card sort-banner warn" onClick={() => setOpen({ kind: 'unparsed' })}>
-          <span aria-hidden>⚠️</span><strong className="grow">{t.sms.unparsed(unparsed)}</strong><span aria-hidden>›</span>
+          <Icon name="alert" /><strong className="grow">{t.sms.unparsed(unparsed)}</strong><Icon name="chevronRight" size={18} />
         </button>
       )}
 
       {canEdit && (
         <div className="money-actions">
-          <button className="primary-button" onClick={() => setOpen({ kind: 'expense', tx: null })}>＋ {t.money.addExpense}</button>
-          <button className="secondary-button" onClick={() => setOpen({ kind: 'income' })}>＋ {t.money.addIncome}</button>
-          <button className="secondary-button" onClick={() => setOpen({ kind: 'budget' })}>🎯 {t.money.setBudget}</button>
-          <button className="secondary-button" onClick={() => setOpen({ kind: 'paste' })}>📋 {t.sms.paste}</button>
-          <button className="secondary-button" onClick={() => setOpen({ kind: 'rules' })}>⚙️ {t.sms.rules}</button>
+          <button className="primary-button" onClick={() => setOpen({ kind: 'expense', tx: null })}><Icon name="plus" size={18} />{t.money.addExpense}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'income' })}><Icon name="plus" size={18} />{t.money.addIncome}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'budget' })}><Icon name="target" />{t.money.setBudget}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'paste' })}><Icon name="clipboard" />{t.sms.paste}</button>
+          <button className="secondary-button" onClick={() => setOpen({ kind: 'rules' })}><Icon name="sliders" />{t.sms.rules}</button>
         </div>
       )}
 
@@ -141,7 +142,7 @@ export default function Money() {
         ))}
         {summary.uncategorized > 0 && (
           <button className={filter === '-' ? 'ring-card active' : 'ring-card'} onClick={() => setFilter(filter === '-' ? '' : '-')}>
-            <Ring pct={1} level="warn"><span aria-hidden>❔</span></Ring>
+            <Ring pct={1} level="warn"><Icon name="question" size={22} /></Ring>
             <span className="ring-name">{t.money.uncategorized}</span>
             <span className="muted tiny">{formatEGP(summary.uncategorized)}</span>
           </button>
@@ -162,12 +163,12 @@ export default function Money() {
             return (
               <li key={tx.id}>
                 <button className={tx.kind === 'atm' ? 'tx-row withdrawal' : 'tx-row'} onClick={() => setOpen(tx.needsReview ? { kind: 'sort' } : { kind: 'expense', tx })}>
-                  <span className="cat-dot" style={{ background: cat?.color || '#eee' }} aria-hidden>{tx.direction === 'in' ? '💰' : cat?.emoji || '❔'}</span>
+                  <span className="cat-dot" style={{ background: cat?.color || '#eee' }} aria-hidden>{tx.direction === 'in' ? <Icon name="wallet" size={18} /> : cat?.emoji || <Icon name="question" size={18} />}</span>
                   <span className="grow tx-main">
                     <bdi className="tx-title">{tx.kind === 'atm' ? t.sms.kindLabel.atm : txTitle(tx) || cat?.name || t.money.uncategorized}</bdi>
                     <span className="muted tiny">
-                      {formatDay(tx.date)}{tx.needsReview ? ` · 📥 ${t.sms.toSort}` : cat ? ` · ${cat.name}` : ''}
-                      {tx.kind === 'cash' ? ' · 💵' : ''}{hearts ? ` · ${hearts}` : ''}{tx.comments?.length ? ` · 💬 ${tx.comments.length}` : ''}
+                      {formatDay(tx.date)}{tx.needsReview ? ` · ${t.sms.toSort}` : cat ? ` · ${cat.name}` : ''}
+                      {tx.kind === 'cash' ? ` · ${t.sms.cash}` : ''}{hearts ? ` · ${hearts}` : ''}{tx.comments?.length ? ` · ${t.comments(tx.comments.length)}` : ''}
                     </span>
                   </span>
                   <span className={tx.direction === 'in' ? 'tx-amt in' : 'tx-amt'}>{tx.direction === 'in' ? '+' : '−'}{formatEGP(tx.amount)}</span>

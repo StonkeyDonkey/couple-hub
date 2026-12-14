@@ -5,6 +5,7 @@ import { formatEGP, parseAmount } from '../../money'
 import { newId } from '../../api'
 import { t } from '../../strings'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 /** Add income for a month and see/delete what's there. */
 export default function IncomeSheet({ month, onClose }: { month: string; onClose: () => void }) {
@@ -30,7 +31,7 @@ export default function IncomeSheet({ month, onClose }: { month: string; onClose
           {income.map((i) => (
             <li key={i.id} className="list-line">
               <span className="grow"><strong>{formatEGP(i.amount)}</strong> · {i.source}{i.note ? ` · ${i.note}` : ''}</span>
-              {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.money.deleteIncome) && remove('Income', i.id)}>🗑️</button>}
+              {canEdit && <button className="icon-button" aria-label={t.delete} onClick={() => confirm(t.money.deleteIncome) && remove('Income', i.id)}><Icon name="trash" /></button>}
             </li>
           ))}
         </ul>

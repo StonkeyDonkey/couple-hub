@@ -10,6 +10,7 @@ import Sheet from '../Sheet'
 import CategoryPicker from './CategoryPicker'
 import { useBurst } from '../Burst'
 import Thread from '../Thread'
+import Icon from '../Icon'
 
 /** New expense, or one existing transaction: she edits it, Faris reacts and comments. */
 export default function ExpenseSheet({ tx: opened, onClose }: { tx: Transaction | null; onClose: () => void }) {
@@ -78,7 +79,7 @@ function ExpenseForm({ tx, onClose }: { tx: Transaction | null; onClose: () => v
       {!tx && (
         <label className="check-row">
           <input type="checkbox" checked={paidCash} onChange={(e) => setPaidCash(e.target.checked)} />
-          <span>💵 {t.sms.paidCash}</span>
+          <span className="with-icon"><Icon name="cash" size={18} />{t.sms.paidCash}</span>
         </label>
       )}
       <p className="error" role="alert">{error}</p>

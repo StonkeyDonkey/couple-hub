@@ -6,6 +6,7 @@ import { nameOf } from '../people'
 import { newId } from '../api'
 import type { Priority, Todo } from '../types'
 import Sheet from '../components/Sheet'
+import Icon from '../components/Icon'
 
 type View = 'today' | 'upcoming' | 'all'
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, normal: 1, low: 2 }
@@ -153,9 +154,9 @@ function TaskRow({ task, today, canEdit, onEdit }: { task: Todo; today: string; 
         <button className="task-body" onClick={canEdit ? onEdit : undefined} disabled={!canEdit}>
           <span className="task-text">{task.text}</span>
           <span className="task-meta">
-            {task.priority === 'high' && <span className="prio-flag">❗ {t.todo.priorities.high}</span>}
-            {label && <span className={!task.done && task.due < today ? 'overdue' : ''}>📅 {label}</span>}
-            {task.list && <span>🏷️ {task.list}</span>}
+            {task.priority === 'high' && <span className="prio-flag with-icon"><Icon name="flag" size={13} />{t.todo.priorities.high}</span>}
+            {label && <span className={`with-icon${!task.done && task.due < today ? ' overdue' : ''}`}><Icon name="calendar" size={13} />{label}</span>}
+            {task.list && <span className="with-icon"><Icon name="tag" size={13} />{task.list}</span>}
           </span>
         </button>
       </div>
@@ -199,7 +200,7 @@ function TaskEditor({ task, initialText, lists, defaultList, defaultDue, onClose
       <div className="label">{t.todo.list}</div>
       <div className="chips">
         {lists.map((l) => <button key={l} className={!addingList && list === l ? 'chip active' : 'chip'} onClick={() => { setAddingList(false); setList(list === l ? '' : l) }}>{l}</button>)}
-        <button className={addingList ? 'chip active' : 'chip'} onClick={() => setAddingList(true)}>＋ {t.todo.newList}</button>
+        <button className={addingList ? 'chip active' : 'chip'} onClick={() => setAddingList(true)}><Icon name="plus" size={18} />{t.todo.newList}</button>
       </div>
       {addingList && <input className="input" value={customList} onChange={(e) => setCustomList(e.target.value)} placeholder={t.todo.newList} maxLength={40} autoFocus />}
       <button className="primary-button wide" onClick={submit} disabled={!text.trim()}>{t.save}</button>

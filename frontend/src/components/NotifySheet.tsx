@@ -4,6 +4,7 @@ import { sendPush } from '../api'
 import { t } from '../strings'
 import { nameOf, partnerOf } from '../people'
 import Sheet from './Sheet'
+import Icon from './Icon'
 
 /** Steps to get push notifications on this phone through the free ntfy app. */
 export default function NotifySheet({ onClose }: { onClose: () => void }) {
@@ -44,7 +45,7 @@ export default function NotifySheet({ onClose }: { onClose: () => void }) {
       <div className="topic-box" aria-live="polite">{failed ? t.notify.failed : topic || t.notify.loading}</div>
       <button className="secondary-button wide" onClick={copy} disabled={!topic}>{copied ? t.notify.copied : t.notify.copy}</button>
       <ol className="steps" start={3}><li>{t.notify.step3}</li></ol>
-      <button className="primary-button wide" onClick={test} disabled={!topic}>🔔 {t.notify.test}</button>
+      <button className="primary-button wide" onClick={test} disabled={!topic}><Icon name="bell" />{t.notify.test}</button>
       {report && <><p className="muted small">{t.notify.report}</p><pre className="topic-box notify-report">{report}</pre></>}
       <p className="muted small">{t.notify.privacy}</p>
       <p className="muted small center">{t.notify.version(__BUILD__)}</p>

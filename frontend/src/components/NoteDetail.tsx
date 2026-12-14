@@ -7,6 +7,7 @@ import { t } from '../strings'
 import Sheet from './Sheet'
 import NoteCard from './NoteCard'
 import { useBurst } from './Burst'
+import Icon from './Icon'
 
 export default function NoteDetail({ noteId, onClose }: { noteId: string; onClose: () => void }) {
   const { data, session, names, react, comment, save, remove } = useStore()
@@ -53,11 +54,9 @@ export default function NoteDetail({ noteId, onClose }: { noteId: string; onClos
       </div>
 
       <div className="row actions">
-        {note.type === 'memory' && (
-          <button className="secondary-button" onClick={() => save('Notes', { id: note.id, pinned: !note.pinned })}>
-            📌 {note.pinned ? t.us.unpin : t.us.pin}
-          </button>
-        )}
+        <button className="secondary-button" onClick={() => save('Notes', { id: note.id, pinned: !note.pinned })}>
+          <Icon name="pin" size={18} />{note.pinned ? t.us.unpin : t.us.pin}
+        </button>
         {mine && (
           <button className="danger-button" onClick={() => { if (confirm(t.us.deleteConfirm)) { remove('Notes', note.id); onClose() } }}>
             {t.delete}

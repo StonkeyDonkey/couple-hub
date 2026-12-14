@@ -6,6 +6,7 @@ import { nameOf, partnerOf } from '../../people'
 import type { Letter } from '../../types'
 import Sheet from '../Sheet'
 import { whenText } from './Countdowns'
+import Icon from '../Icon'
 
 /** A letter for me that I may open now (but haven't). */
 export function canOpen(l: Letter, today = todayCairo()): boolean {
@@ -48,7 +49,7 @@ export default function Letters() {
 
   return (
     <div>
-      <button className="primary-button wide" onClick={() => setWriting('new')}>✍️ {t.letters.write}</button>
+      <button className="primary-button wide" onClick={() => setWriting('new')}><Icon name="pen" />{t.letters.write}</button>
 
       <h2 className="section-title">{t.letters.forYou}</h2>
       {forMe.length === 0 ? <p className="muted">{t.letters.emptyForYou(nameOf(partner, names))}</p> : (
@@ -57,7 +58,7 @@ export default function Letters() {
             const state = l.openedAt ? 'opened' : canOpen(l, today) ? 'ready' : 'sealed'
             return (
               <button key={l.id} className={`letter ${state}`} onClick={() => tapForMe(l)} aria-disabled={state === 'sealed'}>
-                <span className="letter-icon" aria-hidden>{state === 'opened' ? '💌' : state === 'ready' ? '✉️' : '🔒'}</span>
+                <span className={`letter-icon ${state}`}><Icon name={state === 'opened' ? 'letterOpen' : state === 'ready' ? 'letter' : 'lock'} size={22} /></span>
                 <span className="grow">
                   <span className="item-title"><bdi>{l.title}</bdi></span>
                   <span className="muted small">{forMeLine(l)}</span>
@@ -73,7 +74,7 @@ export default function Letters() {
         <div className="letter-list">
           {fromMe.map((l) => (
             <button key={l.id} className={l.openedAt ? 'letter mine opened' : 'letter mine'} onClick={() => (l.openedAt ? setReading(l.id) : setWriting(l))}>
-              <span className="letter-icon" aria-hidden>{l.openedAt ? '💌' : '✉️'}</span>
+              <span className={`letter-icon ${l.openedAt ? 'opened' : 'ready'}`}><Icon name={l.openedAt ? 'letterOpen' : 'letter'} size={22} /></span>
               <span className="grow">
                 <span className="item-title"><bdi>{l.title}</bdi></span>
                 <span className="muted small">{fromMeLine(l)}</span>
@@ -102,7 +103,7 @@ function OpenSheet({ id, onClose, onOpened }: { id: string; onClose: () => void;
   }
   return (
     <Sheet title={l.title} onClose={onClose}>
-      <div className="envelope" aria-hidden>✉️</div>
+      <div className="envelope"><Icon name="letter" size={56} /></div>
       <p className="center strong">{t.letters.openQuestion}</p>
       <p className="center muted small">{t.letters.openNote(nameOf(partnerOf(session.user), names))}</p>
       <button className="primary-button wide" onClick={open} disabled={busy}>{busy ? t.letters.opening : t.letters.open}</button>

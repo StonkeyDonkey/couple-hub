@@ -457,7 +457,7 @@ function buildNotification(kind, from, names, text) {
   if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text), tags: ['love_letter'] };
   var all = {
     note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌', tags: ['love_letter'] },
-    memory: { title: 'A new memory from ' + n, message: 'Open Our Hub to see it 📸', tags: ['camera'] },
+    memory: { title: 'A new photo note from ' + n, message: 'Open Our Hub to see it 📸', tags: ['camera'] },
     letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️', tags: ['envelope'] },
     letterOpened: { title: n + ' opened your letter', message: 'Your letter was read 💗', tags: ['love_letter'] },
     test: { title: 'Notifications work 🎉', message: 'This phone will now get Our Hub notifications.', tags: ['tada'] }

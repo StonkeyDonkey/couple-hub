@@ -4,6 +4,7 @@ import { t } from '../../strings'
 import { daysUntil, formatDay, todayCairo, upcoming, yearsOn, type Countdown } from '../../dates'
 import type { DateKind, DateRow } from '../../types'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 const EMOJIS = ['💗', '💍', '🎂', '✈️', '🏖️', '📚', '🎓', '🎉', '🍽️', '🎬']
 
@@ -36,7 +37,7 @@ export default function Countdowns() {
 
   return (
     <div>
-      <button className="primary-button wide" onClick={() => setEditing('new')}>＋ {t.dates.add}</button>
+      <button className="primary-button wide" onClick={() => setEditing('new')}><Icon name="plus" size={18} />{t.dates.add}</button>
       {list.length === 0 && past.length === 0 && <p className="muted center empty">{t.dates.empty}</p>}
       <div className="countdown-list">
         {list.map((c) => <CountdownCard key={c.item.id} c={c} onOpen={() => setEditing(c.item)} />)}

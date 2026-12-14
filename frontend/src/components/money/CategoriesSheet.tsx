@@ -6,6 +6,7 @@ import { newId } from '../../api'
 import { t } from '../../strings'
 import type { Category } from '../../types'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 const COLORS = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff', '#ffb3c8', '#b5ead7', '#e2e2e2']
 
@@ -26,7 +27,7 @@ export default function CategoriesSheet({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
-      <button className="primary-button wide" onClick={() => setEditing('new')}>＋ {t.money.newCategory}</button>
+      <button className="primary-button wide" onClick={() => setEditing('new')}><Icon name="plus" size={18} />{t.money.newCategory}</button>
     </Sheet>
   )
 }

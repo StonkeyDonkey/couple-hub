@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../strings'
+import Icon from './Icon'
 
 /**
  * A bottom sheet that slides up over the screen.
@@ -47,7 +48,7 @@ export default function Sheet({ title, onClose, children }: { title?: string; on
       <div className="sheet" ref={sheet} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label={t.close}>✕</button>
+          <button className="icon-button" onClick={onClose} aria-label={t.close}><Icon name="close" /></button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>

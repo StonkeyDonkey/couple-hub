@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type Names, type Session, type User } from '../api'
 import { t } from '../strings'
+import Icon from '../components/Icon'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok']
 
@@ -39,7 +40,7 @@ export default function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   if (!user) {
     return (
       <div className="login">
-        <div className="login-heart" aria-hidden>💗</div>
+        <div className="login-heart"><Icon name="heart" size={56} filled /></div>
         <h1>{t.appName}</h1>
         <p className="muted">{t.login.whoAreYou}</p>
         {names ? (

@@ -10,6 +10,7 @@ import AddBookSheet from '../components/read/AddBookSheet'
 import BookSheet from '../components/read/BookSheet'
 import Stars from '../components/Stars'
 import { useTimer } from '../components/read/timer'
+import Icon from '../components/Icon'
 
 export default function Read() {
   const { data, session, names } = useStore()
@@ -29,7 +30,7 @@ export default function Read() {
     <div className="read">
       <h1>{canEdit ? t.read.title : t.read.herTitle(nameOf('her', names))}</h1>
       {!canEdit && <p className="muted small">{t.read.readOnly}</p>}
-      {streak > 0 && <p className="streak">🔥 {t.read.stats.streak}: {t.read.days(streak)}</p>}
+      {streak > 0 && <p className="streak with-icon"><Icon name="flame" size={18} />{t.read.stats.streak}: {t.read.days(streak)}</p>}
       {running && canEdit && (
         <button className="card sort-banner" onClick={() => setOpen(running.id)}>
           <span aria-hidden>⏱️</span><strong className="grow">{t.read.timerRunning(running.title)}</strong><span>{elapsed}</span>
@@ -44,7 +45,7 @@ export default function Read() {
         ))}
       </div>
 
-      {canEdit && <button className="primary-button wide" onClick={() => setAdding(true)}>＋ {t.read.addBook}</button>}
+      {canEdit && <button className="primary-button wide" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{t.read.addBook}</button>}
 
       {shown.length === 0 ? <p className="muted center">{t.read.empty[shelf]}</p> : (
         <ul className="book-list">
@@ -54,7 +55,7 @@ export default function Read() {
             return (
               <li key={b.id}>
                 <button className="book-row" onClick={() => setOpen(b.id)}>
-                  <Cover url={b.coverUrl} emoji="📖" />
+                  <Cover url={b.coverUrl} kind="book" />
                   <span className="grow book-main">
                     <strong className="book-title">{b.title}</strong>
                     {b.author && <span className="muted small">{b.author}</span>}
@@ -65,7 +66,7 @@ export default function Read() {
                       </>
                     )}
                     {b.shelf === 'finished' && (
-                      <span className="muted tiny"><Stars value={b.rating} /> {b.finishedAt ? formatDay(b.finishedAt) : ''}{hearts ? ` · ${hearts}` : ''}{b.comments?.length ? ` · 💬 ${b.comments.length}` : ''}</span>
+                      <span className="muted tiny"><Stars value={b.rating} /> {b.finishedAt ? formatDay(b.finishedAt) : ''}{hearts ? ` · ${hearts}` : ''}{b.comments?.length ? ` · ${t.comments(b.comments.length)}` : ''}</span>
                     )}
                   </span>
                 </button>

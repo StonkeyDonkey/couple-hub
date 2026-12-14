@@ -16,6 +16,8 @@ import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
 import NowCard from '../components/NowCard'
+import Icon from '../components/Icon'
+import MoodFace from '../components/MoodFace'
 
 export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
   onOpenCalendar: () => void; onOpenUs: (section?: UsSection) => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
@@ -85,8 +87,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
       </section>
 
       <div className="heart-row">
-        <button className="heart-button" onClick={sendHeart}>💗 {t.notify.heart}</button>
-        <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}>💞<span>{t.notify.more}</span></button>
+        <button className="heart-button" onClick={sendHeart}><Icon name="heart" size={22} filled />{t.notify.heart}</button>
+        <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}><Icon name="plus" size={22} /><span>{t.notify.more}</span></button>
       </div>
 
       <section className="card days-card">
@@ -106,7 +108,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
       <section className="card">
         {myMood && !editingMood ? (
           <div className="my-mood">
-            <span className="mood-emoji big" aria-hidden>{t.moodEmoji[myMood.mood]}</span>
+            <MoodFace mood={myMood.mood} size={44} />
             <div className="grow">
               <div className="muted small">{t.home.yourMood}</div>
               <div className="strong">{t.moods[myMood.mood]}</div>
@@ -159,9 +161,9 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
         ? <div onClick={() => onOpenUs()}><NoteCard note={newestFromPartner} compact /></div>
         : <p className="muted">{t.home.nothingYet(nameOf(partner, names))}</p>}
 
-      <button className="secondary-button wide" onClick={onOpenCalendar}>📅 {t.home.moodCalendar}</button>
+      <button className="secondary-button wide" onClick={onOpenCalendar}><Icon name="calendar" />{t.home.moodCalendar}</button>
       {!standalone && <p className="muted small center">{t.home.installTip}</p>}
-      <button className="secondary-button wide" onClick={() => setNotifySetup(true)}>🔔 {t.notify.setup}</button>
+      <button className="secondary-button wide" onClick={() => setNotifySetup(true)}><Icon name="bell" />{t.notify.setup}</button>
       <div className="center"><button className="link-button" onClick={onLogout}>{t.logout}</button></div>
       {loveMenu && <LoveSheet onSend={sendLove} onClose={() => setLoveMenu(false)} />}
       {notifySetup && <NotifySheet onClose={() => setNotifySetup(false)} />}

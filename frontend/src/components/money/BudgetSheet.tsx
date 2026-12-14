@@ -5,6 +5,7 @@ import { formatEGP, parseAmount } from '../../money'
 import { monthLabel } from '../../dates'
 import { t } from '../../strings'
 import Sheet from '../Sheet'
+import Icon from '../Icon'
 
 /** One screen to set every category's limit for a month. */
 export default function BudgetSheet({ month, onClose, onManageCategories }: { month: string; onClose: () => void; onManageCategories: () => void }) {
@@ -37,7 +38,7 @@ export default function BudgetSheet({ month, onClose, onManageCategories }: { mo
 
   return (
     <Sheet title={t.money.limitsFor(monthLabel(month))} onClose={onClose}>
-      {budgets.length === 0 && <button className="secondary-button wide" onClick={copyLast}>📋 {t.money.copyLast}</button>}
+      {budgets.length === 0 && <button className="secondary-button wide" onClick={copyLast}><Icon name="clipboard" />{t.money.copyLast}</button>}
       <p className="muted small">{t.money.income}: {formatEGP(summary.income)} · {t.money.totalLimits}: {formatEGP(total)}</p>
       <ul className="plain-list">
         {visible.map((c) => (
@@ -51,7 +52,7 @@ export default function BudgetSheet({ month, onClose, onManageCategories }: { mo
       </ul>
       <p className="error" role="alert">{error}</p>
       <button className="primary-button wide" onClick={submit}>{t.save}</button>
-      <div className="center"><button className="link-button" onClick={onManageCategories}>✏️ {t.money.manageCategories}</button></div>
+      <div className="center"><button className="link-button" onClick={onManageCategories}><Icon name="pen" size={16} />{t.money.manageCategories}</button></div>
     </Sheet>
   )
 }

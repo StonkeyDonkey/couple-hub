@@ -8,6 +8,7 @@ import Cover from '../components/Cover'
 import type { ShowStatus } from '../types'
 import AddShowSheet from '../components/watch/AddShowSheet'
 import ShowSheet, { tickEpisode } from '../components/watch/ShowSheet'
+import Icon from '../components/Icon'
 
 export default function Watch() {
   const { data, session, names, save } = useStore()
@@ -29,7 +30,7 @@ export default function Watch() {
           <button key={s} role="tab" aria-selected={status === s} className={status === s ? 'seg-btn active' : 'seg-btn'} onClick={() => setStatus(s)}>{t.watch.statuses[s]}</button>
         ))}
       </div>
-      {canEdit && <button className="primary-button wide" onClick={() => setAdding(true)}>＋ {t.watch.addShow}</button>}
+      {canEdit && <button className="primary-button wide" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{t.watch.addShow}</button>}
       {shown.length === 0 ? <p className="muted center">{t.watch.empty}</p> : (
         <ul className="book-list">
           {shown.map((s) => {
@@ -39,7 +40,7 @@ export default function Watch() {
             return (
               <li key={s.id} className={canEdit && next && s.status === 'watching' ? 'show-item has-next' : 'show-item'}>
                 <button className="book-row" onClick={() => setOpen(s.id)}>
-                  <Cover url={s.posterUrl} emoji="📺" />
+                  <Cover url={s.posterUrl} kind="tv" />
                   <span className="grow book-main">
                     <strong className="book-title">{s.title}</strong>
                     {eps.length > 0 && (

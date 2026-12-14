@@ -4,6 +4,7 @@ import { usePhoto } from '../photos'
 import { formatDay, timeAgo } from '../dates'
 import { nameOf } from '../people'
 import { t } from '../strings'
+import Icon from './Icon'
 
 const PASTELS = ['#ffe3ec', '#fff1d6', '#e5f6ea', '#e6efff', '#f3e8ff', '#ffe9df']
 
@@ -24,7 +25,7 @@ export default function NoteCard({ note, compact, onOpen }: { note: Note; compac
   const reactions = Object.values(note.reactions || {})
   return (
     <article className={compact ? 'note-card compact' : 'note-card'} style={{ background: pastel(note.id) }} onClick={onOpen}>
-      {note.pinned && <div className="pin-badge">📌 {t.us.pinned}</div>}
+      {note.pinned && <div className="pin-badge"><Icon name="pin" size={14} />{t.us.pinned}</div>}
       {note.type === 'memory' && note.photoId && <Photo photoId={note.photoId} alt={note.text || t.us.newMemory} />}
       {note.sticker && <div className="sticker" aria-hidden>{note.sticker}</div>}
       {note.text && <p className="note-text">{note.text}</p>}
@@ -32,7 +33,7 @@ export default function NoteCard({ note, compact, onOpen }: { note: Note; compac
         <span>{author} · {note.type === 'memory' && note.memoryDate ? formatDay(note.memoryDate) : timeAgo(note.createdAt)}</span>
         <span className="note-counts">
           {reactions.length > 0 && <span>{reactions.join('')}</span>}
-          {note.replies?.length > 0 && <span>💬 {note.replies.length}</span>}
+          {note.replies?.length > 0 && <span className="with-icon"><Icon name="chat" size={14} />{note.replies.length}</span>}
         </span>
       </footer>
     </article>
