@@ -11,7 +11,8 @@ import MoodPicker from '../components/MoodPicker'
 import { Confetti, useBurst } from '../components/Burst'
 import NotifySheet from '../components/NotifySheet'
 import LoveSheet from '../components/LoveSheet'
-import { sendPush, type LoveKind } from '../api'
+import type { LoveKind } from '../api'
+import { pushState, turnOnPush } from '../push'
 import NoteCard from '../components/NoteCard'
 import { useMoney } from '../useMoney'
 import { alerts, formatEGP } from '../money'
@@ -30,6 +31,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
   const [editingMood, setEditingMood] = useState(false)
   const [notifySetup, setNotifySetup] = useState(false)
   const [loveMenu, setLoveMenu] = useState(false)
+  const [push, setPush] = useState(pushState)
   const { fire, layer } = useBurst()
 
   function sendHeart(e: React.MouseEvent) {
@@ -41,10 +43,17 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     navigator.vibrate?.(30)
     try {
       const r = await api.notify(kind, text)
-      if (r.tooSoon || !r.push) { showToast(t.notify.tooSoon); return }
-      const p = await sendPush(r.push, kind, session.token)
-      showToast(p.ok ? t.notify.sent(nameOf(partner, names)) : t.notify.failedCode(p.code))
+      const name = nameOf(partner, names)
+      showToast(r.sent ? t.notify.sent(name) : r.tooSoon ? t.notify.tooSoon : r.noDevice ? t.notify.partnerOff(name) : t.notify.failedCode(r.code))
     } catch (e) { showToast(`${t.notify.failed} (${e instanceof Error ? e.message : e})`) }
+  }
+
+  async function turnOn() {
+    try {
+      const state = await turnOnPush(api)
+      setPush(state)
+      if (state === 'on') showToast(t.notify.isOn)
+    } catch { setNotifySetup(true) } // the sheet can retry and shows what went wrong
   }
 
   const today = todayCairo()
@@ -73,6 +82,13 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     <div className="home">
       {celebrate && <Confetti storageKey={`confetti-${today}`} />}
       <h1>{t.home.hello(nameOf(me, names))}</h1>
+
+      {push === 'off' && (
+        <section className="card push-card">
+          <p>{t.notify.ask(nameOf(partner, names))}</p>
+          <button className="primary-button wide" onClick={turnOn}><Icon name="bell" />{t.notify.turnOn}</button>
+        </section>
+      )}
 
       <section className="card partner-card" onClick={onOpenCalendar}>
         <Avatar user={partner} mood={partnerMood?.mood} size={110} label={nameOf(partner, names)} />
@@ -166,7 +182,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
       <button className="secondary-button wide" onClick={() => setNotifySetup(true)}><Icon name="bell" />{t.notify.setup}</button>
       <div className="center"><button className="link-button" onClick={onLogout}>{t.logout}</button></div>
       {loveMenu && <LoveSheet onSend={sendLove} onClose={() => setLoveMenu(false)} />}
-      {notifySetup && <NotifySheet onClose={() => setNotifySetup(false)} />}
+      {notifySetup && <NotifySheet onClose={() => { setNotifySetup(false); setPush(pushState()) }} />}
       {layer}
 
     </div>

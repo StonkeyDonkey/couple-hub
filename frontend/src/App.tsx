@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError, loadSession, saveSession, type Session } from './api'
+import { api, ApiError, authed, loadSession, saveSession, type Session } from './api'
 import { idbClear } from './db'
 import { StoreProvider, useStore } from './store'
 import Login from './screens/Login'
@@ -11,6 +11,7 @@ import Money from './screens/Money'
 import Read from './screens/Read'
 import Watch from './screens/Watch'
 import TabBar, { type Tab } from './components/TabBar'
+import { connectPush, disconnectPush, pushState } from './push'
 import { t } from './strings'
 
 export default function App() {
@@ -18,7 +19,7 @@ export default function App() {
 
   const logout = useCallback(() => {
     const s = loadSession()
-    if (s) api.logout(s.token).catch(() => {})
+    if (s) disconnectPush(authed(s.token)).catch(() => {}).then(() => api.logout(s.token)).catch(() => {})
     saveSession(null)
     idbClear().catch(() => {})
     setSession(null)
@@ -47,10 +48,14 @@ export default function App() {
 }
 
 function Shell({ onLogout }: { onLogout: () => void }) {
-  const { session, toast } = useStore()
+  const { session, toast, api } = useStore()
   const [tab, setTab] = useState<Tab>('home')
   const [calendar, setCalendar] = useState(false)
   const [usSection, setUsSection] = useState<UsSection>('board')
+
+  useEffect(() => {
+    if (pushState() === 'on') connectPush(api).catch(() => {})
+  }, [api])
 
   function changeTab(next: Tab) {
     setCalendar(false)

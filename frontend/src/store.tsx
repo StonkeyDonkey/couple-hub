@@ -49,6 +49,7 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
   const [startDate, setStartDate] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [toast, setToast] = useState('')
+  const toastTimer = useRef(0)
   const since = useRef('')
   const dataRef = useRef<Data>(EMPTY)
   const syncing = useRef(false)
@@ -81,7 +82,8 @@ export function StoreProvider({ session, onUnauthorized, children }: { session: 
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
-    setTimeout(() => setToast(''), 3500)
+    clearTimeout(toastTimer.current) // or an older message's timer would hide this one early
+    toastTimer.current = window.setTimeout(() => setToast(''), 3500)
   }, [])
 
   const handleError = useCallback((e: unknown) => {

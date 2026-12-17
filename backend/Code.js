@@ -41,11 +41,6 @@ function route_(req) {
     case 'sms': return sms_(req);
   }
   var user = auth_(req);
-  var out = routeUser_(user, req);
-  return req.v >= 2 ? out : forOldApp_(out);
-}
-
-function routeUser_(user, req) {
   switch (req.action) {
     case 'me': return { user: user, names: publicNames(getConfig_()) };
     case 'sync': return sync_(user, req);
@@ -65,9 +60,10 @@ function routeUser_(user, req) {
     case 'importShow': return importShow_(user, req.tvmazeId);
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user, req.kind || 'heart', req.text);
-    case 'notifySettings': return { topic: ntfyTopic_(user), server: NTFY_SERVER };
-    case 'logPush': return logPush_(user, req);
-    case 'testNotify': return { push: pushFor_(user, 'test', user) };
+    case 'notifySettings': return notifySettings_(user);
+    case 'pushSubscribe': return pushSubscribe_(user, req.sub, req.device);
+    case 'pushUnsubscribe': return pushUnsubscribe_(user, req.endpoint);
+    case 'testNotify': return sendPush_(user, 'test', user);
     default: throw apiError_('unknown_action');
   }
 }
@@ -109,9 +105,8 @@ function upsert_(user, table, input) {
     created = !existing;
     return stripRowIndex_(saveRow_(table, row, existing));
   });
-  // The phone that saved it sends the push (see pushFor_).
-  if (created && table === 'Notes') saved._push = pushFor_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
-  if (created && table === 'Letters') saved._push = pushFor_(partnerOfUser(user), 'letter', user);
+  if (created && table === 'Notes') sendPush_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
+  if (created && table === 'Letters') sendPush_(partnerOfUser(user), 'letter', user);
   return saved;
 }
 
@@ -140,64 +135,134 @@ function openLetter_(user, id) {
     firstTime = row !== existing;
     return stripRowIndex_(firstTime ? saveRow_('Letters', row, existing) : existing);
   });
-  if (firstTime) opened._push = pushFor_(opened.author, 'letterOpened', user);
+  if (firstTime) sendPush_(opened.author, 'letterOpened', user);
   return opened;
 }
 
-// ---------- notifications (ntfy.sh, free) ----------
-var NTFY_SERVER = 'https://ntfy.sh';
+// ---------- notifications (web push, free) ----------
+// Each phone that taps "Turn on notifications" gives us a subscription: a private address at
+// Apple plus keys. We encrypt the notification for it (webPushLib.js), Apple delivers it.
 var APP_URL = 'https://stonkeydonkey.github.io/couple-hub/';
+// Only real push services, so the server can't be pointed at some other address.
+var PUSH_ENDPOINT = /^(https:\/\/(?:(?:[\w-]+\.)*push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w.-]+\.notify\.windows\.com))\/\S+$/;
+var MAX_DEVICES = 5;
 
-/** Each person's private ntfy topic, made the first time it's needed and kept in Script Properties. */
-function ntfyTopic_(user) {
-  var props = PropertiesService.getScriptProperties();
-  var key = 'NTFY_TOPIC_' + user.toUpperCase();
-  var topic = props.getProperty(key);
-  if (!topic) {
-    topic = 'ourhub-' + Utilities.getUuid().replace(/-/g, '');
-    props.setProperty(key, topic);
+/** n (up to 64) random bytes. getUuid is Apps Script's only secure random source. */
+function randomBytes_(n) {
+  var out = [];
+  while (out.length < n) {
+    out = out.concat(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid(), Utilities.Charset.UTF_8));
   }
-  return topic;
+  return out.slice(0, n).map(function (b) { return b & 255; });
+}
+
+/** Our sender keys, made once. Changing them would silence every phone until it subscribes again. */
+function pushKeys_() {
+  var props = PropertiesService.getScriptProperties();
+  var read = function () { return JSON.parse(props.getProperty('PUSH_KEYS') || 'null'); };
+  return read() || withLock_(function () {
+    var keys = read() || WebPush.makeKeys(randomBytes_(48));
+    props.setProperty('PUSH_KEYS', JSON.stringify(keys));
+    return keys;
+  });
+}
+
+function pushSubs_() {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_SUBS') || '[]');
+}
+
+/** Changes the list of subscribed phones; change(list) returns the new list. Call outside withLock_. */
+function changePushSubs_(change) {
+  withLock_(function () {
+    PropertiesService.getScriptProperties().setProperty('PUSH_SUBS', JSON.stringify(change(pushSubs_())));
+  });
+}
+
+function notifySettings_(user) {
+  return { key: pushKeys_().pub, partnerOn: pushSubs_().some(function (s) { return s.user !== user; }) };
+}
+
+/** Remembers this phone. The app calls it at every start, so a lost subscription repairs itself. */
+function pushSubscribe_(user, sub, device) {
+  var keys = (sub && sub.keys) || {};
+  var endpoint = String((sub && sub.endpoint) || '');
+  if (endpoint.length > 600 || !PUSH_ENDPOINT.test(endpoint) || !WebPush.validKeys(keys.p256dh, keys.auth)) throw apiError_('bad_input');
+  var known = pushSubs_().some(function (s) { return s.endpoint === endpoint && s.user === user && s.p256dh === keys.p256dh && s.auth === keys.auth; });
+  if (known) return null;
+  changePushSubs_(function (list) {
+    var rest = list.filter(function (s) { return s.endpoint !== endpoint; });
+    var mine = rest.filter(function (s) { return s.user === user; });
+    mine.push({ user: user, endpoint: endpoint, p256dh: keys.p256dh, auth: keys.auth, device: String(device || '').slice(0, 20), at: nowIso_() });
+    return rest.filter(function (s) { return s.user !== user; }).concat(mine.slice(-MAX_DEVICES));
+  });
+  return null;
+}
+
+function pushUnsubscribe_(user, endpoint) {
+  changePushSubs_(function (list) { return list.filter(function (s) { return s.user !== user || s.endpoint !== endpoint; }); });
+  return null;
 }
 
 /**
- * A phone still running an app from before 13 Dec 2026 (it sends no "v") doesn't know it
- * should send notifications itself, so the server sends them for it, as it used to, and
- * answers in the old shape. Can go once both phones have updated.
+ * Sends one notification to every phone a person turned notifications on for.
+ * Never throws for a delivery problem: the note or letter it is about is already saved.
+ * Returns { sent, code, noDevice }: code is the push service's answer (0 = none).
  */
-function forOldApp_(out) {
-  if (!out || typeof out !== 'object') return out;
-  if (out._push) { serverSend_(out._push); delete out._push; return out; }
-  if (out.tooSoon) return { sent: false, tooSoon: true };
-  if (out.push) { var r = serverSend_(out.push); return { sent: r.ok, code: r.code }; }
-  return out;
-}
-
-function serverSend_(push) {
-  try {
-    var code = UrlFetchApp.fetch(NTFY_SERVER + '/', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(push) }).getResponseCode();
-    return { ok: code >= 200 && code < 300, code: code };
-  } catch (e) { return { ok: false, code: 0 }; }
-}
-
-/**
- * The notification for one event, ready to send to ntfy.sh. The server only builds it; the
- * phone of whoever did the thing sends it. ntfy.sh's free limits count per internet address,
- * and Apps Script shares its addresses with thousands of other scripts that use up those
- * limits ("daily message quota reached", "too many auth failures"). A phone's own address
- * is ours alone.
- */
-function pushFor_(to, kind, from, text) {
+function sendPush_(to, kind, from, text) {
   var n = buildNotification(kind, from, publicNames(getConfig_()), text);
-  return { topic: ntfyTopic_(to), title: n.title, message: n.message, tags: n.tags, click: APP_URL };
+  // Apple's "declarative" shape: the iPhone shows it by itself; push-sw.js shows it elsewhere.
+  var body = JSON.stringify({ web_push: 8030, notification: { title: n.title, body: n.message, navigate: APP_URL } });
+  var result = { sent: false, code: 0, noDevice: true };
+  var gone = [];
+  try {
+    pushSubs_().forEach(function (sub) {
+      if (sub.user !== to) return;
+      result.noDevice = false;
+      var started = Date.now();
+      var r = deliver_(sub, body);
+      if (r.ok) result.sent = true;
+      if (r.ok || !result.sent) result.code = r.code;
+      if (r.code === 404 || r.code === 410) gone.push(sub.endpoint); // notifications were turned off there
+      logPush_([nowIso_(), from, kind, r.ok ? 'yes' : 'no', r.code, r.tries, Date.now() - started, '', sub.device, r.error]);
+    });
+    if (gone.length) changePushSubs_(function (list) { return list.filter(function (s) { return gone.indexOf(s.endpoint) < 0; }); });
+  } catch (e) { console.error(e && e.stack ? e.stack : e); }
+  return result;
 }
 
-/**
- * The phone reports how each notification send went, into a private "PushLog" tab, so a
- * failing phone can be looked into. No message words: only the kind of notification.
- */
-function logPush_(user, req) {
-  var clip = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
+function deliver_(sub, body) {
+  var r = { ok: false, code: 0, tries: 0, error: '' };
+  while (r.tries < 2 && !r.ok) {
+    if (r.tries++) Utilities.sleep(800);
+    try {
+      var sealed = WebPush.encrypt(body, sub.p256dh, sub.auth, WebPush.makeKeys(randomBytes_(48)), randomBytes_(16));
+      var res = UrlFetchApp.fetch(sub.endpoint, {
+        method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream',
+        headers: { Authorization: vapidHeader_(sub.endpoint.match(PUSH_ENDPOINT)[1]), 'Content-Encoding': 'aes128gcm', TTL: '86400', Urgency: 'high' },
+        payload: Array.from(sealed, function (b) { return b > 127 ? b - 256 : b; }) // Apps Script bytes are signed
+      });
+      r.code = res.getResponseCode();
+      r.ok = r.code >= 200 && r.code < 300;
+      r.error = r.ok ? '' : String(res.getContentText()).slice(0, 200);
+    } catch (e) { r.code = 0; r.error = String(e && e.message).slice(0, 200); }
+    if (r.code >= 400 && r.code < 500 && r.code !== 429) break; // asking again won't help
+  }
+  return r;
+}
+
+/** Signed for 12 hours and reused for 6: Apple asks senders not to make a new one each time. */
+function vapidHeader_(audience) {
+  var cache = CacheService.getScriptCache();
+  var header = cache.get('vapid_' + audience);
+  if (!header) {
+    header = WebPush.vapid(audience, APP_URL, Math.floor(Date.now() / 1000) + 43200, pushKeys_());
+    cache.put('vapid_' + audience, header, 21600);
+  }
+  return header;
+}
+
+/** How each send went, in a private "PushLog" tab. Only the kind of notification, never its words. */
+function logPush_(row) {
   withLock_(function () {
     var sh = ss_().getSheetByName('PushLog');
     if (!sh) {
@@ -205,21 +270,21 @@ function logPush_(user, req) {
       sh.appendRow(['time', 'from', 'what', 'ok', 'code', 'tries', 'ms', 'online', 'app', 'error']);
       sh.setFrozenRows(1);
     }
-    sh.appendRow([nowIso_(), user, clip(req.what, 20), req.ok ? 'yes' : 'no', Number(req.code) || 0,
-      Number(req.tries) || 0, Number(req.ms) || 0, req.online ? 'yes' : 'no', clip(req.app, 20), clip(req.error, 200)]);
+    sh.appendRow(row);
   });
-  return null;
 }
 
 /** The heart button and its menu (hugs, kisses, a typed message): at most one every 10 seconds per person. */
 function notify_(user, kind, text) {
   if (!LOVE_KINDS[kind] && kind !== 'custom') throw apiError_('bad_input');
-  var push = pushFor_(partnerOfUser(user), kind, user, text); // refuses an empty typed message
+  if (kind === 'custom') cleanLoveText(text); // refuses an empty typed message
   var cache = CacheService.getScriptCache();
   var key = 'heart_' + user;
   if (cache.get(key)) return { tooSoon: true };
   cache.put(key, '1', 10);
-  return { push: push };
+  var r = sendPush_(partnerOfUser(user), kind, user, text);
+  if (!r.sent) cache.remove(key); // it didn't go out, so trying again is fine
+  return r;
 }
 
 // ---------- Read and Watch ----------

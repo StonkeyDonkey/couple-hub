@@ -48,7 +48,7 @@ missing yourself. Check first, install only what's missing, and tell him in one 
   updating a test in `backend/tests/` and running `npm test`. Test fixtures use made-up names.
 - Keep backend business logic in plain functions that also run in Node, so they can be tested
   without Apps Script (same `if (typeof module !== 'undefined')` export pattern as the parser).
-- Secrets (PINs, `SMS_TOKEN`, ntfy topic) live in Apps Script **Script Properties**, never in
+- Secrets (PINs, `SMS_TOKEN`, push keys and subscriptions) live in Apps Script **Script Properties**, never in
   the repo or the front end. The front end only knows the web app URL.
 - Every API call checks the token and the per-table permissions in SPEC §3. Faris is read-only
   on her Money, Read, Watch and To-do data except reactions and comments.
@@ -71,10 +71,14 @@ missing yourself. Check first, install only what's missing, and tell him in one 
 - Deployment settings: execute as the owner, access "Anyone" (the token check is the security).
 - The Shortcut sends `Content-Type: application/json`; read it from `e.postData.contents`.
 - External APIs (TVmaze, Open Library) are called from Apps Script with `UrlFetchApp`.
-- ntfy is NOT called from Apps Script: ntfy.sh's free limits count per IP (free accounts too),
-  and Google's shared IPs are always over them (429 "daily message quota reached" / "too many
-  auth failures"). The server builds the push (`pushFor_`, returned as `push` or a row's
-  `_push`) and the sender's phone posts it to ntfy.sh (`sendPush` in `frontend/src/api.ts`).
+- Notifications are standard web push, sent by the server (`sendPush_` in `Code.js`) to each
+  phone's subscription; there is no ntfy any more (it blocks web apps since 17 Dec 2026). Keys and
+  subscriptions are Script Properties `PUSH_KEYS` (never change it: every phone would have to turn
+  notifications on again) and `PUSH_SUBS`; how each send went is in the `PushLog` tab.
+  On iPhone it only works from the Home Screen icon. The phone side is `frontend/src/push.ts` and
+  `frontend/public/push-sw.js`.
+- Apps Script has no elliptic-curve crypto, so `backend/webPushLib.js` is a generated bundle:
+  edit `backend/webpush/src.mjs`, then `npm run build:webpush` and `npm test`.
 
 ## Repo layout
 ```
@@ -83,6 +87,7 @@ docs/SPEC.md                product spec (source of truth)
 docs/SHORTCUT_SETUP.md      steps for the bank-SMS automation on her iPhone
 backend/appsscript.json     Apps Script manifest
 backend/nbeSmsParser.js     bank SMS parser (tested)
+backend/webPushLib.js       notification crypto (generated, see gotchas)
 backend/tests/              Node tests
 frontend/                   PWA (to be scaffolded in phase 0)
 ```

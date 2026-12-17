@@ -465,9 +465,9 @@ check('start date: ISO or day-first, anything else is ignored', () => {
 
 check('love messages: menu kinds and a typed message', () => {
   const names = { farisName: 'Fayrori', herName: 'Menna', herNickname: 'Manmony' };
-  assert.deepStrictEqual(core.buildNotification('hug', 'faris', names), { title: 'Fayrori is sending you hugs', message: '🤗🤗🤗', tags: ['hugs'] });
+  assert.deepStrictEqual(core.buildNotification('hug', 'faris', names), { title: 'Fayrori is sending you hugs', message: '🤗🤗🤗' });
   assert.strictEqual(core.buildNotification('heart', 'her', names).title, 'Manmony is thinking of you');
-  assert.deepStrictEqual(core.buildNotification('custom', 'her', names, '  come  home\nsoon '), { title: 'Manmony 💌', message: 'come home soon', tags: ['love_letter'] });
+  assert.deepStrictEqual(core.buildNotification('custom', 'her', names, '  come  home\nsoon '), { title: 'Manmony 💌', message: 'come home soon' });
   assert.throws(() => core.buildNotification('custom', 'her', names, '   '));
   assert.throws(() => core.buildNotification('nope', 'her', names));
   assert.strictEqual(Array.from(core.cleanLoveText('💗'.repeat(200))).length, 120);

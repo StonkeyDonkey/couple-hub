@@ -512,8 +512,6 @@ button.star { font-size: 1.9rem; min-width: var(--tap); min-height: var(--tap); 
   box-shadow: 0 8px 22px rgba(194, 51, 106, 0.28);
 }
 .heart-button:active { transform: scale(0.97); }
-.steps { padding-inline-start: 22px; line-height: 1.5; }
-.steps li { margin: 6px 0; }
 .topic-box {
   font-family: ui-monospace, Menlo, monospace; font-size: 15px; background: #fff; border: 1px dashed var(--pink);
   border-radius: 12px; padding: 12px; margin: 8px 0; word-break: break-all; user-select: all; -webkit-user-select: all;

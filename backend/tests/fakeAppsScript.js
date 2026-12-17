@@ -71,15 +71,10 @@ function createContext() {
     // Open Library / TVmaze: answered from made-up fixtures, so tests and the mock server work offline.
     UrlFetchApp: {
       fetch(url, opts) {
-        if (url === 'https://ntfy.sh/v1/account') {
-          const ok = (opts.headers || {}).Authorization === 'Bearer tk_test';
-          return { getResponseCode: () => (ok ? 200 : 401), getContentText: () => JSON.stringify({ username: 'ourhub', stats: { messages_remaining: 249 } }) };
-        }
-        if (url.startsWith('https://ntfy.sh')) {
-          const code = (ctx._ntfyCodes && ctx._ntfyCodes.length) ? ctx._ntfyCodes.shift() : 200;
-          ctx._ntfyAuth = (opts.headers || {}).Authorization;
-          if (code === 200) ctx._ntfy = (ctx._ntfy || []).concat(JSON.parse(opts.payload));
-          return { getResponseCode: () => code, getContentText: () => (code === 200 ? '{}' : '{"code":42901,"error":"limit reached: too many requests"}') };
+        if (url.startsWith('https://web.push.apple.com/')) {
+          const code = (ctx._pushCodes && ctx._pushCodes.length) ? ctx._pushCodes.shift() : 201;
+          ctx._pushes = (ctx._pushes || []).concat({ url, headers: opts.headers, body: Buffer.from(opts.payload), code });
+          return { getResponseCode: () => code, getContentText: () => (code === 201 ? '' : '{"reason":"Unregistered"}') };
         }
         const fx = require('./fixtures/readWatch.js');
         const body = url.includes('openlibrary.org/search') ? fx.openLibrary
@@ -126,7 +121,7 @@ function createContext() {
     },
   };
   vm.createContext(ctx);
-  for (const f of ['nbeSmsParser.js', 'core.js', 'Code.js']) {
+  for (const f of ['nbeSmsParser.js', 'core.js', 'webPushLib.js', 'Code.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
   }
   // Every request in Apps Script starts with fresh globals; mimic the per-request caches.

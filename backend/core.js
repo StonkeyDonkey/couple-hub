@@ -424,22 +424,22 @@ function changedSince(rows, since) {
   return rows.filter(function (r) { return (Date.parse(r.updatedAt) || 0) >= t; });
 }
 
-// ---------- notifications (ntfy) ----------
-// ntfy.sh is a public relay, so messages never carry what was written: only who and what kind.
+// ---------- notifications ----------
+// They show on a locked screen, so they never carry what was written: only who and what kind.
 function partnerOfUser(user) { return user === 'faris' ? 'her' : 'faris'; }
 
 function senderName(user, names) {
   return user === 'faris' ? names.farisName : (names.herNickname || names.herName);
 }
 
-/** The love messages the heart menu can send: [title after the name, message, ntfy emoji tag]. */
+/** The love messages the heart menu can send: [title after the name, message]. */
 var LOVE_KINDS = {
-  heart: [' is thinking of you', 'Sending you love 💗', 'heart'],
-  hug: [' is sending you hugs', '🤗🤗🤗', 'hugs'],
-  kiss: [' is sending you kisses', '😘😘😘', 'kissing_heart'],
-  hold: [' wants to hold you', '🫂💗', 'people_hugging'],
-  kissYou: [' wants to kiss you', '💋', 'kiss'],
-  miss: [' misses you', '🥺💗', 'pleading_face']
+  heart: [' is thinking of you', 'Sending you love 💗'],
+  hug: [' is sending you hugs', '🤗🤗🤗'],
+  kiss: [' is sending you kisses', '😘😘😘'],
+  hold: [' wants to hold you', '🫂💗'],
+  kissYou: [' wants to kiss you', '💋'],
+  miss: [' misses you', '🥺💗']
 };
 var LOVE_TEXT_MAX = 120;
 
@@ -450,17 +450,17 @@ function cleanLoveText(text) {
   return Array.from(t).slice(0, LOVE_TEXT_MAX).join('');
 }
 
-/** Title, message and ntfy tags (emoji names) for one event. text is only for kind 'custom'. */
+/** Title and message for one event. text is only for kind 'custom'. */
 function buildNotification(kind, from, names, text) {
   var n = senderName(from, names);
-  if (LOVE_KINDS[kind]) return { title: n + LOVE_KINDS[kind][0], message: LOVE_KINDS[kind][1], tags: [LOVE_KINDS[kind][2]] };
-  if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text), tags: ['love_letter'] };
+  if (LOVE_KINDS[kind]) return { title: n + LOVE_KINDS[kind][0], message: LOVE_KINDS[kind][1] };
+  if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text) };
   var all = {
-    note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌', tags: ['love_letter'] },
-    memory: { title: 'A new photo note from ' + n, message: 'Open Our Hub to see it 📸', tags: ['camera'] },
-    letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️', tags: ['envelope'] },
-    letterOpened: { title: n + ' opened your letter', message: 'Your letter was read 💗', tags: ['love_letter'] },
-    test: { title: 'Notifications work 🎉', message: 'This phone will now get Our Hub notifications.', tags: ['tada'] }
+    note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌' },
+    memory: { title: 'A new photo note from ' + n, message: 'Open Our Hub to see it 📸' },
+    letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️' },
+    letterOpened: { title: n + ' opened your letter', message: 'Your letter was read 💗' },
+    test: { title: 'Notifications work 🎉', message: 'This phone will now get Our Hub notifications.' }
   };
   if (!all[kind]) throw apiErr('bad_input');
   return all[kind];

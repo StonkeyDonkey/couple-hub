@@ -42,58 +42,18 @@ export async function call<T>(action: string, params: Record<string, unknown> = 
     res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token, v: 2, ...params }),
+      body: JSON.stringify({ action, token, ...params }),
     })
   } catch {
     throw new ApiError('offline')
   }
   const body = await res.json().catch(() => ({ ok: false, error: 'bad_response' }))
   if (!body.ok) throw new ApiError(body.error || 'unknown', body.detail || '')
-  // A new note, letter or opened letter comes back with a notification for this phone to send.
-  if (body.data && typeof body.data === 'object' && body.data._push) {
-    void sendPush(body.data._push, action === 'openLetter' ? 'letterOpened' : String(params.table || action), token)
-    delete body.data._push
-  }
   return body.data as T
 }
 
-/** A notification built by the server, ready for ntfy.sh. */
-export type Push = { topic: string; title: string; message: string; tags: string[]; click: string }
-
-/**
- * Sends a notification to ntfy.sh straight from this phone. ntfy.sh's free limits count per
- * internet address; this phone's address is ours alone, unlike Google's shared ones.
- * Tries twice. code is ntfy's HTTP status (0 = no answer).
- */
-export async function sendPush(push: Push, what = 'push', token?: string): Promise<{ ok: boolean; code: number; detail: string }> {
-  const started = Date.now()
-  let code = 0, detail = '', tries = 0
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 1500))
-    tries++
-    try {
-      const res = await fetch('https://ntfy.sh/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(push),
-      })
-      code = res.status
-      if (res.ok) { detail = ''; break }
-      detail = (await res.text().catch(() => '')).slice(0, 300)
-      if (code >= 400 && code < 500 && code !== 429) break
-    } catch (e) {
-      code = 0
-      detail = `${e instanceof Error ? `${e.name}: ${e.message}` : String(e)} after ${Date.now() - started} ms`
-    }
-  }
-  const ok = code >= 200 && code < 300
-  // Tell the server how it went (kept in the PushLog tab) so a failing phone can be looked into.
-  if (token) {
-    const app = window.matchMedia('(display-mode: standalone)').matches ? 'home screen' : 'browser'
-    call('logPush', { what, ok, code, tries, ms: Date.now() - started, online: navigator.onLine, app, error: detail }, token).catch(() => {})
-  }
-  return { ok, code, detail }
-}
+/** How sending a notification went. code is Apple's answer (0 = none); noDevice = not turned on there yet. */
+export type PushResult = { tooSoon?: boolean; sent?: boolean; code: number; noDevice?: boolean }
 
 export const api = {
   names: () => call<Names>('names'),
@@ -128,9 +88,11 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
-    notify: (kind: LoveKind = 'heart', text?: string) => call<{ tooSoon?: boolean; push?: Push }>('notify', { kind, text }, token),
-    notifySettings: () => call<{ topic: string; server: string }>('notifySettings', {}, token),
-    testNotify: () => call<{ push: Push }>('testNotify', {}, token),
+    notify: (kind: LoveKind = 'heart', text?: string) => call<PushResult>('notify', { kind, text }, token),
+    notifySettings: () => call<{ key: string; partnerOn: boolean }>('notifySettings', {}, token),
+    pushSubscribe: (sub: PushSubscriptionJSON, device: string) => call<null>('pushSubscribe', { sub, device }, token),
+    pushUnsubscribe: (endpoint: string) => call<null>('pushUnsubscribe', { endpoint }, token),
+    testNotify: () => call<PushResult>('testNotify', {}, token),
     openLetter: (id: string) => call<Letter>('openLetter', { id }, token),
     importShow: (tvmazeId: number) => call<{ showId: string; added: number }>('importShow', { tvmazeId }, token),
   }

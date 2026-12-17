@@ -9,7 +9,7 @@ const gs = createContext();
 gs.setup();
 gs._props.FARIS_PIN = '1111';
 gs._props.HER_PIN = '2222';
-const post = (req) => gs.post({ v: 2, ...req }); // as today's app sends it
+const post = gs.post;
 let her, faris;
 
 check('setup makes every tab and the default config', () => {
@@ -281,46 +281,81 @@ check('letters: a sealed letter never reaches her before it unlocks', () => {
   assert.ok(post({ action: 'upsert', token: her, table: 'Letters', row: { title: 'Open when you miss me', unlockType: 'anytime', body: 'hi' } }).ok);
 });
 
-check('notifications: the server builds them, the phone sends them; never the words; one heart per 10 s', () => {
-  const herTopic = post({ action: 'notifySettings', token: her }).data.topic;
-  const hisTopic = post({ action: 'notifySettings', token: faris }).data.topic;
-  assert.ok(/^ourhub-[a-f0-9]{32}$/.test(herTopic) && herTopic !== hisTopic);
-  assert.strictEqual(post({ action: 'notifySettings', token: her }).data.topic, herTopic); // stays the same
-  const app = 'https://stonkeydonkey.github.io/couple-hub/';
-  assert.deepStrictEqual(post({ action: 'notify', token: faris }).data.push,
-    { topic: herTopic, title: 'Faris is thinking of you', message: 'Sending you love 💗', tags: ['heart'], click: app });
+// A made-up phone: subscribes with real keys and can decrypt what it is sent, like an iPhone.
+function fakePhone(name) {
+  const c = require('crypto');
+  const dh = c.createECDH('prime256v1'); dh.generateKeys();
+  const auth = c.randomBytes(16);
+  const endpoint = 'https://web.push.apple.com/' + name;
+  const hkdf = (ikm, salt, info, n) => Buffer.from(c.hkdfSync('sha256', ikm, salt, info, n));
+  return {
+    endpoint,
+    sub: { endpoint, keys: { p256dh: dh.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } },
+    got: () => (gs._pushes || []).filter((p) => p.url === endpoint && p.code === 201).map(({ body }) => {
+      const salt = body.subarray(0, 16), their = body.subarray(21, 86), sealed = body.subarray(86);
+      const ikm = hkdf(dh.computeSecret(their), auth, Buffer.concat([Buffer.from('WebPush: info\0'), dh.getPublicKey(), their]), 32);
+      const d = c.createDecipheriv('aes-128-gcm', hkdf(ikm, salt, 'Content-Encoding: aes128gcm\0', 16), hkdf(ikm, salt, 'Content-Encoding: nonce\0', 12));
+      d.setAuthTag(sealed.subarray(-16));
+      const text = Buffer.concat([d.update(sealed.subarray(0, -16)), d.final()]);
+      return JSON.parse(text.subarray(0, -1)).notification; // the last byte is padding
+    }),
+  };
+}
+
+check('notifications: subscribe, send, never the words; one heart per 10 s', () => {
+  const again = (u) => gs.CacheService.getScriptCache().remove('heart_' + u);
+  const herPhone = fakePhone('her1'), hisPhone = fakePhone('his1');
+  // nobody turned them on yet: says so, and a note still saves
+  assert.deepStrictEqual(post({ action: 'notify', token: faris }).data, { sent: false, code: 0, noDevice: true });
+  const set = post({ action: 'notifySettings', token: her }).data;
+  assert.ok(set.key.length === 87 && set.partnerOn === false);
+  assert.strictEqual(post({ action: 'notifySettings', token: faris }).data.key, set.key); // made once
+  assert.ok(!JSON.stringify(set).includes(JSON.parse(gs._props.PUSH_KEYS).priv));
+  // turning them on
+  assert.strictEqual(post({ action: 'pushSubscribe', sub: herPhone.sub }).error, 'unauthorized');
+  assert.strictEqual(post({ action: 'pushSubscribe', token: her, sub: { ...herPhone.sub, endpoint: 'https://evil.example/web.push.apple.com/x' } }).error, 'bad_input');
+  assert.strictEqual(post({ action: 'pushSubscribe', token: her, sub: { endpoint: herPhone.endpoint, keys: { p256dh: 'nope', auth: 'x' } } }).error, 'bad_input');
+  for (let i = 0; i < 2; i++) assert.ok(post({ action: 'pushSubscribe', token: her, sub: herPhone.sub, device: 'iPhone' }).ok);
+  assert.ok(post({ action: 'pushSubscribe', token: faris, sub: hisPhone.sub, device: 'iPhone' }).ok);
+  assert.strictEqual(JSON.parse(gs._props.PUSH_SUBS).length, 2); // saying it twice is fine
+  assert.strictEqual(post({ action: 'notifySettings', token: faris }).data.partnerOn, true);
+  // the heart
+  assert.deepStrictEqual(post({ action: 'notify', token: faris }).data, { sent: true, code: 201, noDevice: false });
+  assert.deepStrictEqual(herPhone.got(), [{ title: 'Faris is thinking of you', body: 'Sending you love 💗', navigate: 'https://stonkeydonkey.github.io/couple-hub/' }]);
   assert.deepStrictEqual(post({ action: 'notify', token: faris }).data, { tooSoon: true });
-  const note = post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'private words' } }).data;
-  assert.deepStrictEqual([note._push.topic, note._push.title], [hisTopic, 'A new note from Manmony']);
-  const edit = post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'edited words' } }).data;
-  assert.strictEqual(edit._push, undefined); // an edit: no second push
-  assert.ok(!gs._sheets.Notes._rows()[0].includes('_push')); // never a column in the Sheet
-  const letter = post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterNtfy1', title: 'Open when bored', unlockType: 'anytime', body: 'secret letter text' } }).data;
-  assert.deepStrictEqual([letter._push.topic, letter._push.title], [herTopic, 'Faris wrote you a letter']);
-  const opened = post({ action: 'openLetter', token: her, id: 'letterNtfy1' }).data;
-  assert.deepStrictEqual([opened._push.topic, opened._push.title], [hisTopic, 'Manmony opened your letter']);
-  assert.strictEqual(post({ action: 'openLetter', token: her, id: 'letterNtfy1' }).data._push, undefined); // again: no push
-  const pushes = JSON.stringify([note._push, letter._push, opened._push]);
-  assert.ok(!pushes.includes('private') && !pushes.includes('secret') && !pushes.includes('Open when bored'));
-  assert.strictEqual(post({ action: 'testNotify', token: her }).data.push.topic, herTopic);
-  // the heart menu: other kinds and a typed message
-  gs.CacheService.getScriptCache().remove('heart_faris');
-  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'kiss' }).data.push.title, 'Faris is sending you kisses');
-  gs.CacheService.getScriptCache().remove('heart_faris');
-  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' }).data.push.message, 'dinner at 8?');
+  again('faris');
+  post({ action: 'notify', token: faris, kind: 'kiss' });
+  again('faris');
+  post({ action: 'notify', token: faris, kind: 'custom', text: 'dinner at 8?' });
+  assert.deepStrictEqual(herPhone.got().slice(1).map((n) => n.title + '|' + n.body), ['Faris is sending you kisses|😘😘😘', 'Faris 💌|dinner at 8?']);
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'custom', text: '  ' }).error, 'bad_input');
   assert.strictEqual(post({ action: 'notify', token: her, kind: 'shout' }).error, 'bad_input');
-  // the phone reports how a send went
-  assert.strictEqual(post({ action: 'logPush', token: her, what: 'heart', ok: false, code: 0, tries: 2, ms: 830, error: 'Load failed' }).ok, true);
-  assert.strictEqual(post({ action: 'logPush', what: 'heart' }).error, 'unauthorized');
-  // a phone still on the old app (no "v"): the server sends for it and answers the old way
-  gs._ntfy = [];
-  gs.CacheService.getScriptCache().remove('heart_her');
-  assert.deepStrictEqual(gs.post({ action: 'notify', token: her }).data, { sent: true, code: 200 });
-  assert.deepStrictEqual(gs.post({ action: 'notify', token: her }).data, { sent: false, tooSoon: true });
-  const oldNote = gs.post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteOldApp1', type: 'note', text: 'hi' } }).data;
-  assert.strictEqual(oldNote._push, undefined);
-  assert.deepStrictEqual(gs._ntfy.map((n) => [n.topic, n.title]), [[hisTopic, 'Manmony is thinking of you'], [hisTopic, 'A new note from Manmony']]);
+  // notes and letters
+  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'private words' } });
+  post({ action: 'upsert', token: her, table: 'Notes', row: { id: 'noteNotify1', type: 'note', text: 'edited words' } }); // an edit: no second one
+  post({ action: 'upsert', token: faris, table: 'Letters', row: { id: 'letterPush1', title: 'Open when bored', unlockType: 'anytime', body: 'secret letter text' } });
+  for (let i = 0; i < 2; i++) post({ action: 'openLetter', token: her, id: 'letterPush1' }); // opening again: no second one
+  assert.deepStrictEqual(hisPhone.got().map((n) => n.title), ['A new note from Manmony', 'Manmony opened your letter']);
+  assert.strictEqual(herPhone.got().pop().title, 'Faris wrote you a letter');
+  const all = JSON.stringify([herPhone.got(), hisPhone.got()]);
+  assert.ok(!all.includes('private') && !all.includes('secret') && !all.includes('Open when bored'));
+  // the test goes to the person's own phone
+  assert.strictEqual(post({ action: 'testNotify', token: her }).data.sent, true);
+  assert.strictEqual(herPhone.got().pop().title, 'Notifications work 🎉');
+  // Apple hiccups once: the second try gets through
+  gs._pushCodes = [503];
+  again('faris');
+  assert.strictEqual(post({ action: 'notify', token: faris }).data.sent, true);
+  // her phone's subscription is gone: the note still saves and the phone is forgotten
+  gs._pushCodes = [410];
+  assert.ok(post({ action: 'upsert', token: faris, table: 'Notes', row: { id: 'noteNotify2', type: 'note', text: 'hi' } }).ok);
+  assert.strictEqual(post({ action: 'testNotify', token: her }).data.noDevice, true);
+  // logging out stops them, but nobody can switch off the other's phone
+  post({ action: 'pushUnsubscribe', token: her, endpoint: hisPhone.endpoint });
+  assert.strictEqual(post({ action: 'testNotify', token: faris }).data.sent, true);
+  post({ action: 'pushUnsubscribe', token: faris, endpoint: hisPhone.endpoint });
+  assert.strictEqual(post({ action: 'testNotify', token: faris }).data.noDevice, true);
+  assert.ok(!JSON.stringify(gs._sheets.PushLog._rows()).includes('dinner'));
 });
 
 check('no sessions, notes or reflections for a book or show the server does not have', () => {

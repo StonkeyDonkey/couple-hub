@@ -25,7 +25,7 @@ iPhone (Home Screen web app)                 Her iPhone: Shortcuts automation
    ▼                                              ▼
 Google Apps Script web app  ── one doPost router, token-checked ──
    │                    │                       │
-Google Sheet         Drive folder            ntfy.sh (optional push notifications)
+Google Sheet         Drive folder            Apple web push (notifications)
 (all data, 1 tab     (photos, private)
  per table)
 ```
@@ -39,7 +39,7 @@ Google Sheet         Drive folder            ntfy.sh (optional push notification
 | Photos | A private Drive folder; served through the API, cached on the phone | 15 GB free; photos never get a public link |
 | Book data | Open Library search API (no key) | Free covers, authors and page counts |
 | TV data | TVmaze API (no key) — called from Apps Script with `UrlFetchApp` | Free show search, seasons and episode lists |
-| Notifications | ntfy.sh + the free ntfy iPhone app (phase 7, optional) | Free push without web-push signing |
+| Notifications | Web push straight from the app (phase 7) | Free, no extra app. Replaced ntfy.sh on 17 Dec 2026, when it began blocking web apps |
 
 **No live updates.** The app polls `sync` every 30 s while visible and on resume; changes are
 shown on screen instantly and saved in the background (optimistic UI).
@@ -161,7 +161,7 @@ Every row has `id` (short random string), `createdAt`, `updatedAt` (ISO, Cairo t
 
 | Tab | Columns (besides the common ones) |
 |---|---|
-| Config | key, value — `herName` (Menna), `herNickname` (Manmony, used in greetings), `farisName`, `startDate`, `ntfyTopic`, `photosFolderId` |
+| Config | key, value — `herName` (Menna), `herNickname` (Manmony, used in greetings), `farisName`, `startDate`, `photosFolderId` |
 | Sessions | tokenHash, user, deviceLabel, lastSeenAt |
 | Notes | author, type (note/memory), text, sticker (emoji), photoId, memoryDate, pinned, reactions (JSON), replies (JSON) |
 | Dates | title, date, emoji, repeatsYearly, kind (anniversary/countdown/birthday) |
@@ -220,10 +220,10 @@ Request body (sent as `Content-Type: text/plain` to avoid a CORS preflight):
 | 4 | SMS pipeline, Shortcut on her phone, review inbox, cash splits, fees, rules, Paste SMS | A real purchase appears within a minute |
 | 5 | Reading tracker, then TV tracker | — |
 | 6 | Countdowns and open-when letters | A locked letter can't be read early |
-| 7 | ntfy notifications, final avatars, animations, polish | — |
+| 7 | Web push notifications, final avatars, animations, polish | — |
 
 ## 10. Open decisions (defaults in brackets)
 
 - UI language: [English, all strings in one file so Arabic/RTL can be added later].
 - App name and icon: [Our Hub, pink heart icon].
-- Notifications: [phase 7, ntfy].
+- Notifications: [phase 7, web push].
