@@ -19,6 +19,8 @@ import { alerts, formatEGP } from '../money'
 import NowCard from '../components/NowCard'
 import Icon from '../components/Icon'
 import MoodFace from '../components/MoodFace'
+import { noteStreak } from '../streaks'
+import { noteStreakHint } from '../components/Streak'
 
 export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
   onOpenCalendar: () => void; onOpenUs: (section?: UsSection) => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
@@ -65,6 +67,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     .filter((n) => n.author === partner)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
 
+  const streak = noteStreak(Object.values(data.Notes), today)
+
   const { summary } = useMoney(today.slice(0, 7))
   const budgetAlerts = alerts(summary)
 
@@ -104,22 +108,31 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
 
       <div className="heart-row">
         <button className="heart-button" onClick={sendHeart}><Icon name="heart" size={22} filled />{t.notify.heart}</button>
-        <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}><Icon name="plus" size={22} /><span>{t.notify.more}</span></button>
+        <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}><Icon name="plus" size={24} /></button>
       </div>
 
-      <section className="card days-card">
-        {days > 0 ? (
-          <>
-            <div className="days-number">{t.home.day(days.toLocaleString('en'))}</div>
-            <div className="muted">{t.home.together}</div>
-            {celebrate && (
-              <div className="milestone">{years > 0 ? t.home.anniversary(years) : t.home.milestone(days.toLocaleString('en'))}</div>
-            )}
-          </>
-        ) : (
-          <p className="muted">{t.home.noStartDate}</p>
-        )}
-      </section>
+      <div className="tiles">
+        <section className="card">
+          {days > 0 ? (
+            <>
+              <div className="big-number">{days.toLocaleString('en')}</div>
+              <div className="muted small">{t.home.together}</div>
+              {celebrate && (
+                <div className="milestone">{years > 0 ? t.home.anniversary(years) : t.home.milestone(days.toLocaleString('en'))}</div>
+              )}
+            </>
+          ) : (
+            <p className="muted small">{t.home.noStartDate}</p>
+          )}
+        </section>
+        <button className="card tile streak-tile" onClick={() => onOpenUs()}>
+          <span className="streak-count">
+            <span className="big-number">{streak.count}</span>
+            <span className={streak.doneToday ? 'flame lit' : 'flame'}><Icon name="flame" size={26} /></span>
+          </span>
+          <span className="muted small">{streak.doneToday ? t.streak.notes : noteStreakHint(streak, me, nameOf(partner, names))}</span>
+        </button>
+      </div>
 
       <section className="card">
         {myMood && !editingMood ? (
@@ -177,10 +190,12 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
         ? <div onClick={() => onOpenUs()}><NoteCard note={newestFromPartner} compact /></div>
         : <p className="muted">{t.home.nothingYet(nameOf(partner, names))}</p>}
 
-      <button className="secondary-button wide" onClick={onOpenCalendar}><Icon name="calendar" />{t.home.moodCalendar}</button>
+      <div className="menu-list">
+        <button className="menu-row" onClick={onOpenCalendar}><Icon name="calendar" /><span className="grow">{t.home.moodCalendar}</span><Icon name="chevronRight" size={16} /></button>
+        <button className="menu-row" onClick={() => setNotifySetup(true)}><Icon name="bell" /><span className="grow">{t.notify.setup}</span><Icon name="chevronRight" size={16} /></button>
+        <button className="menu-row" onClick={onLogout}><Icon name="logout" /><span className="grow">{t.logout}</span></button>
+      </div>
       {!standalone && <p className="muted small center">{t.home.installTip}</p>}
-      <button className="secondary-button wide" onClick={() => setNotifySetup(true)}><Icon name="bell" />{t.notify.setup}</button>
-      <div className="center"><button className="link-button" onClick={onLogout}>{t.logout}</button></div>
       {loveMenu && <LoveSheet onSend={sendLove} onClose={() => setLoveMenu(false)} />}
       {notifySetup && <NotifySheet onClose={() => { setNotifySetup(false); setPush(pushState()) }} />}
       {layer}

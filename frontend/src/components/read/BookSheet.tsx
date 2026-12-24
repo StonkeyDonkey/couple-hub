@@ -92,12 +92,12 @@ function BookView({ book, canEdit, onClose, onLog, onFinish }: { book: Book; can
       {canEdit && (
         <>
           <div className="label">{t.read.moveTo}</div>
-          <div className="seg">
+          <div className="money-actions">
             {(['reading', 'want'] as Shelf[]).filter((s) => s !== book.shelf).map((s) => (
-              <button key={s} className="seg-btn" onClick={() => save('Books', { id: book.id, shelf: s, ...(s === 'reading' && !book.startedAt ? { startedAt: todayCairo() } : {}), finishedAt: '' })}>{t.read.shelves[s]}</button>
+              <button key={s} className="secondary-button" onClick={() => save('Books', { id: book.id, shelf: s, ...(s === 'reading' && !book.startedAt ? { startedAt: todayCairo() } : {}), finishedAt: '' })}>{t.read.shelves[s]}</button>
             ))}
-            {book.shelf !== 'finished' && <button className="seg-btn active" onClick={onFinish}>{t.read.finish}</button>}
-            {book.shelf === 'finished' && <button className="seg-btn" onClick={onFinish}><Icon name="pen" size={16} />{t.read.reflection}</button>}
+            {book.shelf !== 'finished' && <button className="primary-button" onClick={onFinish}>{t.read.finish}</button>}
+            {book.shelf === 'finished' && <button className="secondary-button" onClick={onFinish}><Icon name="pen" size={16} />{t.read.reflection}</button>}
           </div>
           <div className="center">
             <button className="danger-button" onClick={() => { if (confirm(t.read.deleteBook)) { remove('Books', book.id); onClose() } }}>{t.delete}</button>

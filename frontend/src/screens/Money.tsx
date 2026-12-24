@@ -64,9 +64,9 @@ export default function Money() {
       {!canEdit && <p className="muted small">{t.money.readOnly}</p>}
 
       <div className="month-nav">
-        <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t.calendar.prev}>‹</button>
+        <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t.calendar.prev}><Icon name="chevronLeft" size={22} /></button>
         <strong>{monthLabel(month)}</strong>
-        <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label={t.calendar.next} disabled={month >= thisMonth}>›</button>
+        <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label={t.calendar.next} disabled={month >= thisMonth}><Icon name="chevronRight" size={22} /></button>
       </div>
 
       <section className="card money-summary">

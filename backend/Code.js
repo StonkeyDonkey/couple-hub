@@ -287,6 +287,19 @@ function notify_(user, kind, text) {
   return r;
 }
 
+/**
+ * Run every evening by a trigger made in the Apps Script editor (docs/SETUP.md). A trigger made
+ * in code would need a new Google permission, and the app would stop until it was granted.
+ */
+function readingReminder() {
+  remindToRead_(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+}
+
+function remindToRead_(today) {
+  var weekday = readingReminderDay(today, readRows_('ReadingSessions'));
+  return weekday === null ? null : sendPush_('her', 'reading', 'her', weekday);
+}
+
 // ---------- Read and Watch ----------
 
 function fetchJson_(url) {

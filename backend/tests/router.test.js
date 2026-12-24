@@ -342,6 +342,13 @@ check('notifications: subscribe, send, never the words; one heart per 10 s', () 
   // the test goes to the person's own phone
   assert.strictEqual(post({ action: 'testNotify', token: her }).data.sent, true);
   assert.strictEqual(herPhone.got().pop().title, 'Notifications work 🎉');
+  // The weekend reading reminder: her phone only, and nobody can send it from the app.
+  const herCount = herPhone.got().length, hisCount = hisPhone.got().length;
+  assert.strictEqual(gs.remindToRead_('2030-01-02'), null); // a Wednesday
+  assert.strictEqual(gs.remindToRead_('2030-01-03').sent, true); // a Thursday
+  assert.strictEqual(herPhone.got().length, herCount + 1);
+  assert.strictEqual(hisPhone.got().length, hisCount);
+  assert.strictEqual(post({ action: 'notify', token: faris, kind: 'reading', text: 4 }).error, 'bad_input');
   // Apple hiccups once: the second try gets through
   gs._pushCodes = [503];
   again('faris');

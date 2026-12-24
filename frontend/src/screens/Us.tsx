@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Note } from '../types'
-import { nameOf } from '../people'
+import { nameOf, partnerOf } from '../people'
 import { useStore } from '../store'
 import { t } from '../strings'
 import NoteCard from '../components/NoteCard'
@@ -9,6 +9,9 @@ import Composer from '../components/Composer'
 import Countdowns from '../components/us/Countdowns'
 import Letters from '../components/us/Letters'
 import Icon from '../components/Icon'
+import Streak, { noteStreakHint } from '../components/Streak'
+import { noteStreak } from '../streaks'
+import { todayCairo } from '../dates'
 
 const BOARD_DAYS = 2
 
@@ -26,7 +29,7 @@ function byMonth(notes: Note[]): [string, Note[]][] {
 export type UsSection = 'board' | 'dates' | 'letters'
 
 export default function Us({ section, onSection }: { section: UsSection; onSection: (s: UsSection) => void }) {
-  const { data, loaded, names } = useStore()
+  const { data, loaded, names, session } = useStore()
   const [open, setOpen] = useState<string | null>(null)
   const [composing, setComposing] = useState<'note' | 'memory' | null>(null)
   const [history, setHistory] = useState(false)
@@ -40,6 +43,7 @@ export default function Us({ section, onSection }: { section: UsSection; onSecti
   const board = all.filter((n) => n.pinned || Date.parse(n.createdAt) >= cutoff)
   const sent = (u: 'faris' | 'her') => all.filter((n) => n.author === u).length // written and photo notes
   const months = byMonth(all)
+  const streak = noteStreak(all, todayCairo())
 
   return (
     <div className="us">
@@ -62,6 +66,7 @@ export default function Us({ section, onSection }: { section: UsSection; onSecti
       {section === 'board' && !history && (all.length === 0
         ? <p className="muted center">{loaded ? t.us.empty : t.loading}</p>
         : <>
+          <Streak streak={streak} title={t.streak.notes} hint={noteStreakHint(streak, session.user, nameOf(partnerOf(session.user), names))} />
           <p className="note-counts-line">{t.us.countsLabel}: {t.us.sentCount(nameOf('faris', names), sent('faris'))} · {t.us.sentCount(nameOf('her', names), sent('her'))}</p>
           {board.length === 0
             ? <p className="muted center">{t.us.quiet}</p>

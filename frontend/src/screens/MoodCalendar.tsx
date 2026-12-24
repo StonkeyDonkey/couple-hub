@@ -5,6 +5,7 @@ import { monthDays, monthLabel, shiftMonth, todayCairo, weekdayIndex } from '../
 import { nameOf } from '../people'
 import type { User } from '../api'
 import type { Mood } from '../types'
+import Icon from '../components/Icon'
 import MoodFace from '../components/MoodFace'
 
 function Month({ user, ym, moods }: { user: User; ym: string; moods: Mood[] }) {
@@ -41,14 +42,14 @@ export default function MoodCalendar({ onBack }: { onBack: () => void }) {
   return (
     <div>
       <div className="screen-head">
-        <button className="link-button" onClick={onBack}>‹ {t.tabs.home}</button>
+        <button className="link-button back" onClick={onBack}><Icon name="chevronLeft" />{t.tabs.home}</button>
         <h1>{t.calendar.title}</h1>
       </div>
       <div className="month-nav">
-        <button className="icon-button" onClick={() => setYm(shiftMonth(ym, -1))} aria-label={t.calendar.prev}>‹</button>
+        <button className="icon-button" onClick={() => setYm(shiftMonth(ym, -1))} aria-label={t.calendar.prev}><Icon name="chevronLeft" size={22} /></button>
         <strong>{monthLabel(ym)}</strong>
         <button className="icon-button" onClick={() => setYm(shiftMonth(ym, 1))} aria-label={t.calendar.next}
-          disabled={ym >= todayCairo().slice(0, 7)}>›</button>
+          disabled={ym >= todayCairo().slice(0, 7)}><Icon name="chevronRight" size={22} /></button>
       </div>
       {order.map((u) => <Month key={u} user={u} ym={ym} moods={moods} />)}
     </div>

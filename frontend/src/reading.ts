@@ -10,20 +10,6 @@ export function progressPct(book: Pick<Book, 'currentPage' | 'totalPages'>): num
   return Math.min(100, Math.round((book.currentPage / book.totalPages) * 100))
 }
 
-/** Days in a row with a reading session, ending today (or yesterday, so the streak survives until bedtime). */
-export function readingStreak(sessions: ReadingSession[], today: string): number {
-  const days = new Set(sessions.filter((s) => !s.deleted).map((s) => s.date))
-  let d = days.has(today) ? today : shiftDay(today, -1)
-  let n = 0
-  while (days.has(d)) { n++; d = shiftDay(d, -1) }
-  return n
-}
-
-export function shiftDay(day: string, by: number): string {
-  const t = new Date(Date.parse(day + 'T12:00:00Z') + by * 86400000)
-  return t.toISOString().slice(0, 10)
-}
-
 export type BookStats = { minutes: number; sessions: number; avgMinutes: number; pagesPerDay: number | null }
 
 /** Totals for one book. Pages per day counts from the first session (or start date) to today, or the finish date. */

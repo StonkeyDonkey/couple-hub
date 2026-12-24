@@ -473,4 +473,16 @@ check('love messages: menu kinds and a typed message', () => {
   assert.strictEqual(Array.from(core.cleanLoveText('💗'.repeat(200))).length, 120);
 });
 
+check('reading reminder: Thursday to Saturday, only if she has not read that day', () => {
+  // 2026-12-20 is a Sunday
+  const days = ['20', '21', '22', '23', '24', '25', '26'].map((d) => core.readingReminderDay('2026-12-' + d, []));
+  assert.deepStrictEqual(days, [null, null, null, null, 4, 5, 6]);
+  const read = { date: '2026-12-24', deleted: false };
+  assert.strictEqual(core.readingReminderDay('2026-12-24', [read]), null);
+  assert.strictEqual(core.readingReminderDay('2026-12-25', [read]), 5);
+  assert.strictEqual(core.readingReminderDay('2026-12-24', [{ ...read, deleted: true }]), 4);
+  const names = { farisName: 'Fayrori', herName: 'Menna', herNickname: 'Manmony' };
+  for (const d of [4, 5, 6]) assert.match(core.buildNotification('reading', 'her', names, d).title, /^Manmony, /);
+});
+
 console.log('\n' + passed + ' checks passed');

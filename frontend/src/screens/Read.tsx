@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import { nameOf } from '../people'
-import { progressPct, readingStreak } from '../reading'
+import { progressPct } from '../reading'
+import { isWeekend, readingStreak } from '../streaks'
 import { formatDay, todayCairo } from '../dates'
 import { t } from '../strings'
 import Cover from '../components/Cover'
@@ -11,6 +12,7 @@ import BookSheet from '../components/read/BookSheet'
 import Stars from '../components/Stars'
 import { useTimer } from '../components/read/timer'
 import Icon from '../components/Icon'
+import Streak from '../components/Streak'
 
 export default function Read() {
   const { data, session, names } = useStore()
@@ -23,14 +25,17 @@ export default function Read() {
   const books = Object.values(data.Books).filter((b) => !b.deleted)
   const shown = books.filter((b) => b.shelf === shelf).sort((a, b) =>
     shelf === 'finished' ? (b.finishedAt || '').localeCompare(a.finishedAt || '') : b.updatedAt.localeCompare(a.updatedAt))
-  const streak = readingStreak(Object.values(data.ReadingSessions), todayCairo())
+  const today = todayCairo()
+  const streak = readingStreak(Object.values(data.ReadingSessions), today)
+  const streakHint = !canEdit || !isWeekend(today) ? t.streak.readingRest
+    : streak.doneToday ? t.streak.readingDone : streak.count ? t.streak.readingTodo : t.streak.readingStart
   const running = timer ? data.Books[timer.bookId] : null
 
   return (
     <div className="read">
       <h1>{canEdit ? t.read.title : t.read.herTitle(nameOf('her', names))}</h1>
       {!canEdit && <p className="muted small">{t.read.readOnly}</p>}
-      {streak > 0 && <p className="streak with-icon"><Icon name="flame" size={18} />{t.read.stats.streak}: {t.read.days(streak)}</p>}
+      <Streak streak={streak} title={t.streak.reading} hint={streakHint} />
       {running && canEdit && (
         <button className="card sort-banner" onClick={() => setOpen(running.id)}>
           <span aria-hidden>⏱️</span><strong className="grow">{t.read.timerRunning(running.title)}</strong><span>{elapsed}</span>

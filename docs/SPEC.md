@@ -71,6 +71,8 @@ carries the token. The bank-SMS endpoint uses its own `SMS_TOKEN`.
 - Post a **note** (text, optional emoji sticker) or a **memory** (photo + caption + date of the
   memory). Shown as a pastel card wall, newest first; memories can be pinned.
 - React with one tap (❤️ 🥹 😂 🥰), reply in a short thread.
+- **Note streak:** days in a row on which both of them sent a note or photo note (like Snapchat). Shown
+  on Home and on the board; the flame lights up once both have sent one today.
 - Photos are resized in the browser to max 1600 px, JPEG ~80 %, before upload.
 
 ### 4.3 Days together and countdowns
@@ -124,7 +126,9 @@ carries the token. The bank-SMS endpoint uses its own `SMS_TOKEN`.
 - Add a book by searching Open Library (title, author, cover, page count) or by hand.
 - Shelves: Reading now, Want to read, Finished (with rating and finish date).
 - **Reading sessions:** start/stop timer or quick log (minutes, from page → to page). Shows
-  progress %, total time spent, pages per day, average minutes per session, streak.
+  progress %, total time spent, pages per day, average minutes per session.
+- **Weekend reading streak:** counts Thursdays, Fridays and Saturdays in a row; weekdays neither
+  add to it nor break it. On those evenings she gets a reminder if she hasn't read yet.
 - Notes and quotes per book (page number optional). Reflection when she finishes a book.
 
 ### 4.8 TV tracker
@@ -201,8 +205,10 @@ Request body (sent as `Content-Type: text/plain` to avoid a CORS preflight):
 
 ## 8. Look and feel
 
-- Soft pink palette (blush background, rose primary, deep berry text, cream cards), rounded
-  20 px corners, gentle shadows, a rounded friendly font (e.g. Nunito or Quicksand, self-hosted).
+- Apple's structure in our pink: blush background, white cards and grouped lists, rose only for the
+  main action, the current tab and streaks. The iPhone's own font, its rounded version for titles
+  and numbers, text that follows the phone's text size, a floating glass tab bar, and sheets that
+  are dragged down to close. No dark mode (Faris's choice, Dec 2026).
 - Bottom tab bar: Home · Us · Money · Read · Watch · To-do (Faris: To-do sits under "Her").
 - Small delights: heart burst on reactions, avatar animations on mood change, confetti on
   milestones and finished books.

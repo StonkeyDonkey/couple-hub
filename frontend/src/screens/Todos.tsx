@@ -64,9 +64,9 @@ export default function Todos() {
       <h1>{canEdit ? t.todo.title : t.todo.herTitle(nameOf('her', names))}</h1>
       {!canEdit && <p className="muted small">{t.todo.readOnly}</p>}
 
-      <div className="segmented" role="tablist">
+      <div className="seg" role="tablist">
         {(['today', 'upcoming', 'all'] as View[]).map((v) => (
-          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg active' : 'seg'} onClick={() => setView(v)}>
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg-btn active' : 'seg-btn'} onClick={() => setView(v)}>
             {t.todo[v]}
           </button>
         ))}
@@ -192,9 +192,9 @@ function TaskEditor({ task, initialText, lists, defaultList, defaultDue, onClose
         </div>
       </label>
       <div className="label">{t.todo.priority}</div>
-      <div className="segmented">
+      <div className="seg">
         {(['low', 'normal', 'high'] as Priority[]).map((p) => (
-          <button key={p} className={priority === p ? 'seg active' : 'seg'} onClick={() => setPriority(p)}>{t.todo.priorities[p]}</button>
+          <button key={p} className={priority === p ? 'seg-btn active' : 'seg-btn'} onClick={() => setPriority(p)}>{t.todo.priorities[p]}</button>
         ))}
       </div>
       <div className="label">{t.todo.list}</div>

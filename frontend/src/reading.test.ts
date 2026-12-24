@@ -1,6 +1,6 @@
 // Run: node frontend/src/reading.test.ts
 import assert from 'node:assert'
-import { afterSession, bookStats, nextEpisode, progressPct, readingStreak, seasons } from './reading.ts'
+import { afterSession, bookStats, nextEpisode, progressPct, seasons } from './reading.ts'
 import type { Book, Episode, ReadingSession } from './types.ts'
 
 let passed = 0
@@ -18,14 +18,6 @@ check('progress percent', () => {
   assert.strictEqual(progressPct({ currentPage: 50, totalPages: 200 }), 25)
   assert.strictEqual(progressPct({ currentPage: 50, totalPages: null }), 0)
   assert.strictEqual(progressPct({ currentPage: 300, totalPages: 200 }), 100)
-})
-
-check('streak counts days in a row up to today or yesterday', () => {
-  const s = [ses('2026-12-12', 10), ses('2026-12-11', 5), ses('2026-12-10', 5), ses('2026-12-08', 5)]
-  assert.strictEqual(readingStreak(s, '2026-12-12'), 3)
-  assert.strictEqual(readingStreak(s, '2026-12-13'), 3) // not read yet today: still alive
-  assert.strictEqual(readingStreak(s, '2026-12-14'), 0)
-  assert.strictEqual(readingStreak([], '2026-12-14'), 0)
 })
 
 check('book stats', () => {

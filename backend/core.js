@@ -450,11 +450,26 @@ function cleanLoveText(text) {
   return Array.from(t).slice(0, LOVE_TEXT_MAX).join('');
 }
 
-/** Title and message for one event. text is only for kind 'custom'. */
+/** Her weekend reading reminders, by day of the week (0 = Sunday). The streak counts the same days (frontend/src/streaks.ts). */
+var READING_REMINDERS = {
+  4: [', the weekend is here 📖', 'Your book missed you. A few pages tonight? 💗'],
+  5: [', cosy Friday reading? ☕', 'One chapter keeps your streak going 🔥'],
+  6: [', last weekend night 🌙', 'Curl up with your book before the week starts 📚']
+};
+
+/** The day of the week to remind her for, or null: not her weekend, or she has read today already. */
+function readingReminderDay(today, sessions) {
+  var weekday = new Date(today + 'T12:00:00Z').getUTCDay();
+  var hasRead = sessions.some(function (s) { return !s.deleted && s.date === today; });
+  return READING_REMINDERS[weekday] && !hasRead ? weekday : null;
+}
+
+/** Title and message for one event. text is for kind 'custom', and the weekday for kind 'reading'. */
 function buildNotification(kind, from, names, text) {
   var n = senderName(from, names);
   if (LOVE_KINDS[kind]) return { title: n + LOVE_KINDS[kind][0], message: LOVE_KINDS[kind][1] };
   if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text) };
+  if (kind === 'reading') return { title: n + READING_REMINDERS[text][0], message: READING_REMINDERS[text][1] };
   var all = {
     note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌' },
     memory: { title: 'A new photo note from ' + n, message: 'Open Our Hub to see it 📸' },
@@ -823,6 +838,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, LOVE_KINDS: LOVE_KINDS, cleanLoveText: cleanLoveText, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, readingReminderDay: readingReminderDay, LOVE_KINDS: LOVE_KINDS, cleanLoveText: cleanLoveText, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
   };
 }
