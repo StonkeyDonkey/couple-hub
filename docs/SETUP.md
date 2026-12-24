@@ -30,14 +30,12 @@ npx clasp push
 npx clasp redeploy AKfycbyJCGsI1XsYtslB_WWYgPbjoNvYQZLykEUzIqu-fGgp_caxrNKga_PpXP4SGfl54w_B_A -d "note"
 ```
 
-## Weekend reading reminder (one time, in the Apps Script editor)
-Every Thursday, Friday and Saturday evening her phone gets a reminder to read, unless she has
-already logged reading that day. It needs a timer, which only you can add:
-1. Open the Apps Script project link above.
-2. Click the ⏰ **Triggers** icon on the left → **Add Trigger** (bottom right).
-3. Choose: function **readingReminder**, deployment **Head**, event source **Time-driven**,
-   type **Day timer**, time **7pm to 8pm** → **Save**. If Google asks for permission, allow it.
-The timer runs every day; the code does nothing from Sunday to Wednesday.
+## Weekend reading reminder (timer added 24 Dec 2026)
+Every Thursday, Friday and Saturday between 7 and 8 pm her phone gets a reminder to read, unless
+she has already logged reading that day. A daily timer runs `readingReminder`; the code does
+nothing from Sunday to Wednesday. To change the time or stop it: open the Apps Script project link
+above → ⏰ **Triggers** on the left. If it ever has to be made again: **Add Trigger** → function
+**readingReminder**, deployment **Head**, **Time-driven**, **Day timer**, **7pm to 8pm** → **Save**.
 
 ## Installing on an iPhone
 1. Open the app link above in **Safari**.
