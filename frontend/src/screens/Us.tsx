@@ -9,7 +9,7 @@ import Composer from '../components/Composer'
 import Countdowns from '../components/us/Countdowns'
 import Letters from '../components/us/Letters'
 import Icon from '../components/Icon'
-import Streak, { noteStreakHint } from '../components/Streak'
+import Streak, { sharedStreakHint } from '../components/Streak'
 import { noteStreak } from '../streaks'
 import { todayCairo } from '../dates'
 
@@ -66,7 +66,7 @@ export default function Us({ section, onSection }: { section: UsSection; onSecti
       {section === 'board' && !history && (all.length === 0
         ? <p className="muted center">{loaded ? t.us.empty : t.loading}</p>
         : <>
-          <Streak streak={streak} title={t.streak.notes} hint={noteStreakHint(streak, session.user, nameOf(partnerOf(session.user), names))} />
+          <Streak streak={streak} title={t.streak.notes.title} hint={sharedStreakHint(streak, session.user, nameOf(partnerOf(session.user), names))} />
           <p className="note-counts-line">{t.us.countsLabel}: {t.us.sentCount(nameOf('faris', names), sent('faris'))} · {t.us.sentCount(nameOf('her', names), sent('her'))}</p>
           {board.length === 0
             ? <p className="muted center">{t.us.quiet}</p>

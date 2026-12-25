@@ -1,5 +1,5 @@
 /**
- * Our Hub — Apps Script web app. One doPost router (SPEC §7).
+ * Cupid — Apps Script web app. One doPost router (SPEC §7).
  * Pure logic lives in core.js; this file talks to Sheets, Drive and Script Properties.
  *
  * First time: run setup() once from the Apps Script editor (see docs/SETUP.md).
@@ -8,7 +8,7 @@
 var TZ = 'Africa/Cairo';
 
 function doGet() {
-  return json_({ ok: true, data: 'Our Hub API is running' });
+  return json_({ ok: true, data: 'Cupid API is running' });
 }
 
 /** Where an error came from, e.g. "validateReadWatch core:612", so a message on the phone points at the cause. */
@@ -76,6 +76,7 @@ function sync_(user, req) {
   var rows = {};
   SYNC_TABLES.forEach(function (t) {
     if (!canRead(user, t)) return;
+    if (t === 'Arrows' && !req.arrows) return; // a phone still on the older app can't sync a table it doesn't know
     rows[t] = changedSince(readRows_(t), req.since).map(stripRowIndex_);
     // Sealed letters travel without their text (SPEC §4.4).
     if (t === 'Letters') rows[t] = rows[t].map(function (l) { return letterForUser(l, user); });
@@ -90,6 +91,7 @@ function sync_(user, req) {
 
 function upsert_(user, table, input) {
   var created = false;
+  var arrowsBefore = 0;
   var saved = withLock_(function () {
     if (!input) throw apiError_('bad_input');
     var rows = readRows_(table, true);
@@ -103,10 +105,14 @@ function upsert_(user, table, input) {
       if (!p || p.deleted) throw apiError_('not_found');
     }
     created = !existing;
+    if (table === 'Arrows' && existing) arrowsBefore = existing.count;
     return stripRowIndex_(saveRow_(table, row, existing));
   });
   if (created && table === 'Notes') sendPush_(partnerOfUser(user), saved.type === 'memory' ? 'memory' : 'note', user);
   if (created && table === 'Letters') sendPush_(partnerOfUser(user), 'letter', user);
+  if (table === 'Arrows' && saved.count > arrowsBefore) {
+    sendPush_(partnerOfUser(user), 'arrow', user, { added: saved.count - arrowsBefore, today: saved.count });
+  }
   return saved;
 }
 
@@ -580,7 +586,17 @@ function ss_() {
 
 function sheet_(name) {
   var s = ss_().getSheetByName(name);
+  if (!s && name === 'Arrows') s = addArrowsTab_();
   if (!s) throw apiError_('missing_tab_' + name);
+  return s;
+}
+
+/** Arrows came after the live Sheet was set up. No lock: callers may hold it, and doing this twice is harmless. */
+function addArrowsTab_() {
+  var s;
+  try { s = ss_().insertSheet('Arrows'); } catch (e) { s = ss_().getSheetByName('Arrows'); } // the other phone was first
+  var cols = tableColumns('Arrows');
+  if (s) s.getRange(1, 1, 1, cols.length).setValues([cols]);
   return s;
 }
 

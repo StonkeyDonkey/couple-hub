@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   let n = {}
   try { n = event.data.json().notification } catch { /* still show something: iPhones punish silent pushes */ }
-  event.waitUntil(self.registration.showNotification(n.title || 'Our Hub', {
+  event.waitUntil(self.registration.showNotification(n.title || 'Cupid', {
     body: n.body || '', icon: 'icons/icon-192.png', data: n.navigate || self.registration.scope,
   }))
 })

@@ -19,6 +19,7 @@ var TABLES = {
   Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind'],
   Letters: ['author', 'title', 'unlockType', 'unlockDate', 'body', 'openedAt'],
   Moods: ['user', 'date', 'mood', 'note'],
+  Arrows: ['user', 'date', 'count'],
   Categories: ['name', 'emoji', 'color', 'sortOrder', 'system', 'archived'],
   Budgets: ['month', 'categoryId', 'limit'],
   Income: ['month', 'amount', 'source', 'note', 'transactionId'],
@@ -47,7 +48,7 @@ var USERS = ['faris', 'her'];
 // Her personal tools: Faris may read them but only react/comment (SPEC §3).
 var HER_TABLES = ['Categories', 'Budgets', 'Income', 'Transactions', 'Rules', 'BalanceChecks',
   'Books', 'ReadingSessions', 'BookNotes', 'Shows', 'Episodes', 'Reflections', 'Todos'];
-var SHARED_TABLES = ['Notes', 'Dates', 'Letters', 'Moods'];
+var SHARED_TABLES = ['Notes', 'Dates', 'Letters', 'Moods', 'Arrows'];
 // Never readable or writable through the generic API.
 var PRIVATE_TABLES = ['Config', 'Sessions', 'Unparsed'];
 
@@ -375,7 +376,7 @@ var BOOL_COLUMNS = ['deleted', 'pinned', 'repeatsYearly', 'system', 'archived', 
   'needsReview', 'resolved', 'done'];
 var NUMBER_COLUMNS = ['amount', 'limit', 'sortOrder', 'balanceAfter', 'hiddenFee', 'totalPages',
   'currentPage', 'rating', 'minutes', 'fromPage', 'toPage', 'page', 'tvmazeId', 'season', 'number',
-  'actualBalance', 'lastKnownBalance', 'difference'];
+  'actualBalance', 'lastKnownBalance', 'difference', 'count'];
 var JSON_COLUMNS = ['reactions', 'replies', 'comments'];
 
 function decodeRow(row) {
@@ -414,7 +415,7 @@ function parseJson(v, fallback) {
 
 // ---------- sync ----------
 // Tables the app syncs. Grows phase by phase.
-var SYNC_TABLES = ['Notes', 'Moods', 'Dates', 'Letters', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
+var SYNC_TABLES = ['Notes', 'Moods', 'Arrows', 'Dates', 'Letters', 'Todos', 'Categories', 'Budgets', 'Income', 'Transactions',
   'Rules', 'BalanceChecks', 'Unparsed', 'Books', 'ReadingSessions', 'BookNotes', 'Shows', 'Episodes', 'Reflections'];
 
 function changedSince(rows, since) {
@@ -469,13 +470,19 @@ function buildNotification(kind, from, names, text) {
   var n = senderName(from, names);
   if (LOVE_KINDS[kind]) return { title: n + LOVE_KINDS[kind][0], message: LOVE_KINDS[kind][1] };
   if (kind === 'custom') return { title: n + ' 💌', message: cleanLoveText(text) };
+  if (kind === 'arrow') { // text: { added, today }
+    return {
+      title: n + ' shot ' + (text.added > 1 ? text.added + ' arrows' : 'an arrow') + ' at your heart 💘',
+      message: text.today > 1 ? 'That makes ' + text.today + ' today 🏹' : 'The first one today 🏹'
+    };
+  }
   if (kind === 'reading') return { title: n + READING_REMINDERS[text][0], message: READING_REMINDERS[text][1] };
   var all = {
-    note: { title: 'A new note from ' + n, message: 'Open Our Hub to read it 💌' },
-    memory: { title: 'A new photo note from ' + n, message: 'Open Our Hub to see it 📸' },
-    letter: { title: n + ' wrote you a letter', message: 'Open Our Hub to see when you can open it ✉️' },
+    note: { title: 'A new note from ' + n, message: 'Open Cupid to read it 💌' },
+    memory: { title: 'A new photo note from ' + n, message: 'Open Cupid to see it 📸' },
+    letter: { title: n + ' wrote you a letter', message: 'Open Cupid to see when you can open it ✉️' },
     letterOpened: { title: n + ' opened your letter', message: 'Your letter was read 💗' },
-    test: { title: 'Notifications work 🎉', message: 'This phone will now get Our Hub notifications.' }
+    test: { title: 'Notifications work 🎉', message: 'This phone will now get Cupid notifications.' }
   };
   if (!all[kind]) throw apiErr('bad_input');
   return all[kind];
@@ -507,6 +514,7 @@ function planOpenLetter(letter, user, today, nowIso) {
 var WRITABLE = {
   Notes: ['type', 'text', 'sticker', 'photoId', 'memoryDate', 'pinned'],
   Moods: ['date', 'mood', 'note'],
+  Arrows: ['date', 'count'],
   Dates: ['title', 'date', 'emoji', 'repeatsYearly', 'kind'],
   // openedAt is set only by openLetter.
   Letters: ['title', 'unlockType', 'unlockDate', 'body'],
@@ -535,7 +543,7 @@ var DATE_KINDS = ['anniversary', 'countdown', 'birthday'];
 var UNLOCK_TYPES = ['date', 'anytime'];
 var SHOW_STATUSES = ['watching', 'paused', 'finished', 'dropped'];
 var REFLECTION_SCOPES = ['episode', 'season', 'show'];
-var OWNER_FIELD = { Notes: 'author', Moods: 'user', Letters: 'author' };
+var OWNER_FIELD = { Notes: 'author', Moods: 'user', Arrows: 'user', Letters: 'author' };
 var MOODS = ['happy', 'loved', 'excited', 'tired', 'stressed', 'sad', 'sick'];
 var REACTIONS = ['❤️', '🥹', '😂', '🥰'];
 
@@ -543,11 +551,11 @@ function apiErr(code) { var e = new Error(code); e.code = code; return e; }
 
 /**
  * Tables where a second save for the same thing must update the first row, not add one:
- * one mood per person per day, one limit per category per month.
+ * one mood and one arrow count per person per day, one limit per category per month.
  */
 function findNaturalMatch(table, rows, user, input) {
   var live = rows.filter(function (r) { return !r.deleted; });
-  if (table === 'Moods') return live.filter(function (r) { return r.user === user && r.date === input.date; })[0] || null;
+  if (table === 'Moods' || table === 'Arrows') return live.filter(function (r) { return r.user === user && r.date === input.date; })[0] || null;
   if (table === 'Budgets') return live.filter(function (r) { return r.month === input.month && r.categoryId === input.categoryId; })[0] || null;
   return null;
 }
@@ -597,6 +605,8 @@ function buildUpsert(user, table, existing, input) {
   if (table === 'Letters' && existing && existing.openedAt) throw apiErr('forbidden');
   if (table === 'Letters' && !existing) row.openedAt = '';
   validateRow(table, row);
+  // A phone that hasn't caught up yet never lowers the day's count.
+  if (table === 'Arrows' && existing) row.count = Math.max(row.count, existing.count);
   return row;
 }
 
@@ -737,6 +747,10 @@ function validateRow(table, row) {
   if (table === 'Moods') {
     if (MOODS.indexOf(row.mood) < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw apiErr('bad_input');
     row.note = String(row.note || '').slice(0, 300);
+  }
+  if (table === 'Arrows') {
+    row.count = Number(row.count);
+    if (!isDate(row.date) || !(row.count >= 1 && row.count <= 9999 && row.count % 1 === 0)) throw apiErr('bad_input');
   }
   if (table === 'Todos') {
     row.text = String(row.text || '').trim().slice(0, 500);

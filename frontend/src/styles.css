@@ -139,7 +139,7 @@ h2 { font-size: var(--t-title2); }
   padding: calc(var(--safe-top) + 24px) 24px calc(var(--safe-bottom) + 24px);
   text-align: center;
 }
-.login-heart { color: var(--rose); margin-bottom: 8px; animation: beat 2.4s ease-in-out infinite; }
+.login-logo { border-radius: 22.5%; margin-bottom: 16px; animation: beat 2.4s ease-in-out infinite; }
 @keyframes beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.12); } 24% { transform: scale(1); } }
 .who { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; margin-top: 12px; }
 .big-button {
@@ -266,10 +266,25 @@ h2 { font-size: var(--t-title2); }
 .menu-row > .icon:last-child:not(:first-child) { color: var(--muted); opacity: 0.6; }
 
 /* ---------- home ---------- */
-.partner-card { display: flex; align-items: center; gap: 14px; }
 .partner-mood { font-family: var(--round); font-weight: 700; font-size: var(--t-title3); line-height: 1.2; margin: 0 0 4px; }
 .partner-card .muted { margin: 6px 0 0; }
 .avatar { display: block; animation: pop 0.5s ease; flex-shrink: 0; }
+/* Cupid flies over the card's top right corner; the text starts below his feet, and a long comment flows on under the avatar. */
+.partner-card { position: relative; display: flow-root; --cupid: clamp(100px, 32vw, 125px); }
+.partner-card > div:not(.target) { padding-top: 52px; }
+.push-card + .partner-card { margin-top: 68px; }
+.cupid { position: absolute; z-index: 1; top: -58px; right: 4px; width: var(--cupid); padding: 0; background: none; }
+.cupid svg { display: block; width: 100%; height: auto; animation: hover 3s ease-in-out infinite; }
+.cupid .arr { transition: opacity 0.15s; }
+.cupid.fired .arr { opacity: 0; transition: none; }
+.target { position: relative; z-index: 2; float: left; margin-right: 14px; }
+/* Same size and tilt as the one on his bow, with its tip on the avatar's heart. */
+.arrow { position: absolute; left: 69%; top: 66%; width: calc(var(--cupid) * 0.663); pointer-events: none; transform: translate(-50%, -50%) rotate(-22deg); }
+.arrow svg { display: block; width: 100%; height: auto; }
+.arrow[hidden] { display: block; visibility: hidden; } /* still there to aim at */
+.arrow.flying { animation: fly 0.45s cubic-bezier(0.3, 0, 0.7, 1); }
+@keyframes fly { from { transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(-22deg); } }
+@keyframes hover { 50% { transform: translateY(-5px); } }
 @keyframes pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .tiles .card { margin: 0; }
@@ -288,6 +303,7 @@ h2 { font-size: var(--t-title2); }
 .streak-count { display: flex; align-items: center; gap: 6px; }
 .streak { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .streak .grow { display: flex; flex-direction: column; gap: 2px; }
+.streak-extra { font-weight: 600; color: var(--rose); }
 
 .mood-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .mood-choice {
@@ -382,6 +398,17 @@ h2 { font-size: var(--t-title2); }
 /* ---------- delights ---------- */
 .burst-layer { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
 .burst { position: absolute; font-size: 22px; animation: float-up 0.9s ease-out forwards; transform: translate(-50%, -50%); }
+.flutter { position: absolute; opacity: 0; animation: flutter-out 1.7s cubic-bezier(0.15, 0.7, 0.4, 1); }
+.flutter svg { display: block; overflow: visible; animation: sway 0.85s ease-in-out infinite alternate; }
+.flutter .wing { animation: flap 0.16s ease-in-out infinite alternate; }
+@keyframes flutter-out {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  15% { opacity: 1; }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1); }
+}
+@keyframes sway { from { transform: translateX(-7px) rotate(-14deg); } to { transform: translateX(7px) rotate(14deg); } }
+@keyframes flap { to { transform: scaleX(0.45); } }
 @keyframes float-up {
   from { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
   to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -160%) scale(1.3); margin-top: -60px; }

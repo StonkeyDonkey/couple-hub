@@ -1,6 +1,6 @@
 import { todayCairo } from './dates.ts'
 import type { User } from './api'
-import type { Note, ReadingSession } from './types'
+import type { Arrow, Note, ReadingSession } from './types'
 
 export type Streak = { count: number; doneToday: boolean }
 
@@ -27,10 +27,27 @@ export function isWeekend(day: string): boolean {
   return new Date(day + 'T12:00:00Z').getUTCDay() >= 4
 }
 
-/** Days in a row on which both of them sent a note or photo note, and who has sent one today. */
-export function noteStreak(notes: Note[], today: string): Streak & { sentToday: Set<User> } {
+/** A streak that needs both of them each day, and who has done today's part. */
+export type SharedStreak = Streak & { sentToday: Set<User> }
+
+/** Days in a row on which both of them sent a note or photo note. */
+export function noteStreak(notes: Note[], today: string): SharedStreak {
+  return sharedStreak(notes.filter((n) => !n.deleted).map((n) => ({ user: n.author, date: todayCairo(new Date(n.createdAt)) })), today)
+}
+
+/** Days in a row on which both of them shot an arrow. */
+export function arrowStreak(arrows: Arrow[], today: string): SharedStreak {
+  return sharedStreak(arrows.filter((a) => !a.deleted), today)
+}
+
+/** How many arrows `user` shot on `day`. */
+export function arrowsOn(arrows: Arrow[], user: User, day: string): number {
+  return arrows.find((a) => !a.deleted && a.user === user && a.date === day)?.count || 0
+}
+
+function sharedStreak(sent: { user: User; date: string }[], today: string): SharedStreak {
   const days: Record<User, Set<string>> = { faris: new Set(), her: new Set() }
-  for (const n of notes) if (!n.deleted) days[n.author].add(todayCairo(new Date(n.createdAt)))
+  for (const s of sent) days[s.user].add(s.date)
   const both = new Set([...days.faris].filter((d) => days.her.has(d)))
   return { ...streak(both, today), sentToday: new Set((['faris', 'her'] as const).filter((u) => days[u].has(today))) }
 }

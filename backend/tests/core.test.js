@@ -12,7 +12,7 @@ check('every table has the common columns first', () => {
 });
 
 check('tables match the spec and every editable field is a real column', () => {
-  assert.strictEqual(Object.keys(core.TABLES).length, 20); // SPEC §6
+  assert.strictEqual(Object.keys(core.TABLES).length, 21); // SPEC §6
   assert.ok(core.TABLES.Transactions.includes('direction') && core.TABLES.Transactions.includes('dedupeKey'));
   assert.ok(core.TABLES.Categories.includes('system'));
   for (const [table, fields] of Object.entries(core.WRITABLE)) {
@@ -22,7 +22,7 @@ check('tables match the spec and every editable field is a real column', () => {
 });
 
 check('both can write shared tables', () => {
-  for (const u of ['faris', 'her']) for (const t of ['Notes', 'Dates', 'Letters', 'Moods']) {
+  for (const u of ['faris', 'her']) for (const t of ['Notes', 'Dates', 'Letters', 'Moods', 'Arrows']) {
     assert.ok(core.canWrite(u, t, 'write'), u + ' ' + t);
   }
 });
@@ -141,6 +141,14 @@ check('moods: valid mood and date, user set by server', () => {
   assert.throws(() => core.buildUpsert('her', 'Moods', null, { date: 'today', mood: 'sad' }), /bad_input/);
   // Faris cannot edit her mood row
   assert.throws(() => core.buildUpsert('faris', 'Moods', m, { mood: 'sad' }), /forbidden/);
+});
+
+check('arrows: a real date, and the shooter is set by the server', () => {
+  const a = core.buildUpsert('her', 'Arrows', null, { date: '2026-12-26', count: 3, user: 'faris' });
+  assert.deepStrictEqual([a.user, a.count], ['her', 3]);
+  assert.throws(() => core.buildUpsert('her', 'Arrows', null, { date: 'today', count: 1 }), /bad_input/);
+  for (const count of [undefined, 0, -2, 1.5, 'many', 10000]) assert.throws(() => core.buildUpsert('her', 'Arrows', null, { date: '2026-12-26', count }), /bad_input/);
+  assert.throws(() => core.buildUpsert('faris', 'Arrows', a, { date: '2026-12-25' }), /forbidden/);
 });
 
 check('upsert refuses tables that are not open for writing', () => {

@@ -72,7 +72,7 @@ export type SyncResult = {
 /** Calls that need a logged-in token. */
 export function authed(token: string) {
   return {
-    sync: (since: string) => call<SyncResult>('sync', { since }, token),
+    sync: (since: string) => call<SyncResult>('sync', { since, arrows: true }, token),
     upsert: <T>(table: string, row: Partial<T>) => call<T>('upsert', { table, row }, token),
     remove: <T>(table: string, id: string) => call<T>('remove', { table, id }, token),
     react: <T>(table: string, id: string, emoji: string) => call<T>('react', { table, id, emoji }, token),

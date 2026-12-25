@@ -1,4 +1,4 @@
-# CLAUDE.md — Our Hub
+# CLAUDE.md — Cupid (called Our Hub until 26 Dec 2026)
 
 Private couple app (Faris + Menna "Manmony", both on iPhone). Full product spec:
 `docs/SPEC.md` — read it before starting any phase. Build in the order of SPEC §9 and finish

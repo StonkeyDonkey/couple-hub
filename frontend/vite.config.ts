@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
       manifest: {
-        name: 'Our Hub',
-        short_name: 'Our Hub',
+        name: 'Cupid',
+        short_name: 'Cupid',
         description: 'Our little shared space',
         theme_color: '#fdeff3',
         background_color: '#fdeff3',

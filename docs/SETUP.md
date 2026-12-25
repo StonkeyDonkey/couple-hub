@@ -40,6 +40,6 @@ above → ⏰ **Triggers** on the left. If it ever has to be made again: **Add T
 ## Installing on an iPhone
 1. Open the app link above in **Safari**.
 2. Tap **Share** (square with arrow) → **Add to Home Screen** → **Add**.
-3. Open it from the new pink heart icon and log in with your PIN.
+3. Open it from the new Cupid icon and log in with your PIN.
 4. On the Home screen of the app, tap **Turn on notifications**, then **Allow**. (Only works from
    the Home Screen icon, not inside Safari.)

@@ -66,6 +66,20 @@ check('one mood per person per day', () => {
   assert.strictEqual(moods.length, 1);
 });
 
+check('a Sheet from before the daily arrow gets its Arrows tab by itself; other missing tabs still fail', () => {
+  delete gs._sheets.Arrows;
+  const sync = post({ action: 'sync', token: her, since: '', arrows: true });
+  assert.ok(sync.ok, JSON.stringify(sync));
+  assert.deepStrictEqual(sync.data.rows.Arrows, []);
+  // the app from before the arrows can't take a table it doesn't know
+  assert.ok(!('Arrows' in post({ action: 'sync', token: her, since: '' }).data.rows));
+  assert.ok(gs._sheets.Arrows._rows()[0].includes('date'));
+  const moods = gs._sheets.Moods;
+  delete gs._sheets.Moods;
+  assert.strictEqual(post({ action: 'sync', token: her, since: '' }).error, 'missing_tab_Moods');
+  gs._sheets.Moods = moods;
+});
+
 check('photo upload and download, only from the photos folder', () => {
   const b64 = Buffer.from('fake-jpeg').toString('base64');
   const { photoId } = post({ action: 'uploadPhoto', token: her, base64: b64, mime: 'image/jpeg' }).data;
@@ -339,6 +353,22 @@ check('notifications: subscribe, send, never the words; one heart per 10 s', () 
   assert.strictEqual(herPhone.got().pop().title, 'Faris wrote you a letter');
   const all = JSON.stringify([herPhone.got(), hisPhone.got()]);
   assert.ok(!all.includes('private') && !all.includes('secret') && !all.includes('Open when bored'));
+  // arrows: one row a day each with how many, and every save that adds some tells the other phone
+  const shoot = (token, id, count) => post({ action: 'upsert', token, table: 'Arrows', row: { id, date: '2026-12-26', count } });
+  const arrowsTold = (phone) => phone.got().filter((n) => /shot/.test(n.title)).map((n) => [n.title, n.body]);
+  const first = shoot(faris, 'arrow-faris-2026-12-26', 1);
+  assert.ok(first.ok && first.data.user === 'faris' && first.data.count === 1, JSON.stringify(first));
+  assert.strictEqual(shoot(faris, 'arrow-faris-2026-12-26', 6).data.count, 6);
+  assert.strictEqual(shoot(faris, 'arrow-faris-2026-12-26', 6).data.count, 6); // sent twice: counted once, told once
+  assert.strictEqual(shoot(faris, 'arrow-faris-2026-12-26', 2).data.count, 6); // an old copy never lowers it
+  assert.deepStrictEqual(arrowsTold(herPhone), [
+    ['Faris shot an arrow at your heart 💘', 'The first one today 🏹'],
+    ['Faris shot 5 arrows at your heart 💘', 'That makes 6 today 🏹'],
+  ]);
+  shoot(her, 'arrow-her-2026-12-26', 1);
+  assert.deepStrictEqual(arrowsTold(hisPhone), [['Manmony shot an arrow at your heart 💘', 'The first one today 🏹']]);
+  assert.strictEqual(shoot(her, 'arrow-faris-2026-12-26', 9).error, 'forbidden');
+  assert.deepStrictEqual(post({ action: 'sync', token: her, since: '', arrows: true }).data.rows.Arrows.map((a) => [a.user, a.count]), [['faris', 6], ['her', 1]]);
   // the test goes to the person's own phone
   assert.strictEqual(post({ action: 'testNotify', token: her }).data.sent, true);
   assert.strictEqual(herPhone.got().pop().title, 'Notifications work 🎉');

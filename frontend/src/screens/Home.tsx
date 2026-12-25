@@ -6,9 +6,9 @@ import { CountdownCard } from '../components/us/Countdowns'
 import { canOpen } from '../components/us/Letters'
 import type { UsSection } from './Us'
 import { nameOf, partnerOf, useTodayMood } from '../people'
-import Avatar from '../components/Avatar'
+import CupidStage from '../components/CupidStage'
 import MoodPicker from '../components/MoodPicker'
-import { Confetti, useBurst } from '../components/Burst'
+import { Confetti, useFlutter } from '../components/Burst'
 import NotifySheet from '../components/NotifySheet'
 import LoveSheet from '../components/LoveSheet'
 import type { LoveKind } from '../api'
@@ -19,8 +19,8 @@ import { alerts, formatEGP } from '../money'
 import NowCard from '../components/NowCard'
 import Icon from '../components/Icon'
 import MoodFace from '../components/MoodFace'
-import { noteStreak } from '../streaks'
-import { noteStreakHint } from '../components/Streak'
+import { arrowsOn, arrowStreak, noteStreak } from '../streaks'
+import Streak, { sharedStreakHint } from '../components/Streak'
 
 export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead, onOpenWatch, onLogout }: {
   onOpenCalendar: () => void; onOpenUs: (section?: UsSection) => void; onOpenMoney: () => void; onOpenRead: () => void; onOpenWatch: () => void; onLogout: () => void
@@ -34,10 +34,10 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
   const [notifySetup, setNotifySetup] = useState(false)
   const [loveMenu, setLoveMenu] = useState(false)
   const [push, setPush] = useState(pushState)
-  const { fire, layer } = useBurst()
+  const { fire, layer } = useFlutter()
 
   function sendHeart(e: React.MouseEvent) {
-    fire(e.clientX, e.clientY, '💗')
+    fire(e.clientX, e.clientY)
     sendLove('heart')
   }
 
@@ -68,6 +68,8 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
 
   const streak = noteStreak(Object.values(data.Notes), today)
+  const allArrows = Object.values(data.Arrows)
+  const arrows = arrowStreak(allArrows, today)
 
   const { summary } = useMoney(today.slice(0, 7))
   const budgetAlerts = alerts(summary)
@@ -95,7 +97,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
       )}
 
       <section className="card partner-card" onClick={onOpenCalendar}>
-        <Avatar user={partner} mood={partnerMood?.mood} size={110} label={nameOf(partner, names)} />
+        <CupidStage mood={partnerMood?.mood} />
         <div>
           <p className="partner-mood">
             {partnerMood
@@ -110,6 +112,9 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
         <button className="heart-button" onClick={sendHeart}><Icon name="heart" size={22} filled />{t.notify.heart}</button>
         <button className="heart-more" onClick={() => setLoveMenu(true)} aria-label={t.notify.moreTitle}><Icon name="plus" size={24} /></button>
       </div>
+
+      <Streak streak={arrows} title={t.streak.arrows.title} hint={sharedStreakHint(arrows, me, nameOf(partner, names), t.streak.arrows)}
+        extra={arrows.sentToday.size ? t.streak.arrowsToday(arrowsOn(allArrows, me, today), nameOf(partner, names), arrowsOn(allArrows, partner, today)) : undefined} />
 
       <div className="tiles">
         <section className="card">
@@ -130,7 +135,7 @@ export default function Home({ onOpenCalendar, onOpenUs, onOpenMoney, onOpenRead
             <span className="big-number">{streak.count}</span>
             <span className={streak.doneToday ? 'flame lit' : 'flame'}><Icon name="flame" size={26} /></span>
           </span>
-          <span className="muted small">{streak.doneToday ? t.streak.notes : noteStreakHint(streak, me, nameOf(partner, names))}</span>
+          <span className="muted small">{streak.doneToday ? t.streak.notes.title : sharedStreakHint(streak, me, nameOf(partner, names))}</span>
         </button>
       </div>
 

@@ -22,6 +22,9 @@ export type MoodName = (typeof MOODS)[number]
 
 export type Mood = Base & { user: User; date: string; mood: MoodName; note: string }
 
+/** How many arrows someone shot on a day (tap Cupid on Home). One row per person per day. */
+export type Arrow = Base & { user: User; date: string; count: number }
+
 export type DateRow = Base & { title: string; date: string; emoji: string; repeatsYearly: boolean; kind: string }
 
 export type DateKind = 'anniversary' | 'countdown' | 'birthday'
@@ -62,7 +65,7 @@ export type Reflection = Base & {
 }
 
 export type Tables = {
-  Notes: Note; Moods: Mood; Dates: DateRow; Letters: Letter; Todos: Todo
+  Notes: Note; Moods: Mood; Arrows: Arrow; Dates: DateRow; Letters: Letter; Todos: Todo
   Categories: Category; Budgets: Budget; Income: Income; Transactions: Transaction
   Rules: Rule; BalanceChecks: BalanceCheck; Unparsed: Unparsed
   Books: Book; ReadingSessions: ReadingSession; BookNotes: BookNote; Shows: Show; Episodes: Episode; Reflections: Reflection

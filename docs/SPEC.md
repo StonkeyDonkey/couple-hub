@@ -1,10 +1,11 @@
-# Our Hub — Product Spec
+# Cupid — Product Spec
 
 A private, pink, free web app for two people: Faris and Menna ("Manmony"). Both use iPhones.
 It is a shared space for little notes and memories, plus her personal tools: budget, reading
 tracker, TV tracker and to-do list. Faris can see everything; she asked for this.
 
-Working name: **Our Hub** (rename freely). Her name, both avatars and the start date of the
+Name: **Cupid** (called Our Hub until 26 Dec 2026; the web address, Google Sheet, Drive folder and her
+bank Shortcut keep the old name). Her name, both avatars and the start date of the
 relationship are set in the Config sheet, never hard-coded.
 
 ---
@@ -66,6 +67,12 @@ carries the token. The bank-SMS endpoint uses its own `SMS_TOKEN`.
 - **His home:** her avatar showing her mood today, days-together counter, newest note from her,
   her budget at a glance (with any alert), next countdown, unread letters status.
 - Both: a big "thinking of you" heart button → sends a notification to the other person.
+- Both: **Cupid's arrows**. Cupid flies over the top right corner of the mood card. Every tap shoots an arrow
+  into the avatar's heart (butterflies and hearts come out); one stays there until midnight. No limit per
+  day: each person's arrows are counted per day and shown on Home, and every tap tells the other person.
+  Taps made while a save is on its way go together (one total, one "shot 5 arrows" notification), so fast
+  tapping stays light on the server. **Arrow streak:** days in a row on which both of them shot at least one
+  (each day counts 1, like the note streak).
 
 ### 4.2 Us board
 - Post a **note** (text, optional emoji sticker) or a **memory** (photo + caption + date of the
@@ -171,6 +178,7 @@ Every row has `id` (short random string), `createdAt`, `updatedAt` (ISO, Cairo t
 | Dates | title, date, emoji, repeatsYearly, kind (anniversary/countdown/birthday) |
 | Letters | author, title, unlockType (date/anytime), unlockDate, body, openedAt |
 | Moods | user, date, mood, note |
+| Arrows | user, date, count (arrows that day; one row per person per day) |
 | Categories | name, emoji, color, sortOrder, system (bool), archived |
 | Budgets | month (YYYY-MM), categoryId, limit |
 | Income | month, amount, source, note, transactionId |
@@ -231,5 +239,7 @@ Request body (sent as `Content-Type: text/plain` to avoid a CORS preflight):
 ## 10. Open decisions (defaults in brackets)
 
 - UI language: [English, all strings in one file so Arabic/RTL can be added later].
-- App name and icon: [Our Hub, pink heart icon].
+- App name and icon: Cupid; a golden-haired Cupid with his bow on raspberry pink, drawn like The Match and
+  Lock-in icons (thick dark outline, flat colours, shiny eyes). `frontend/public/icons/favicon.svg`, then
+  `npm run icons`; the one on the Home card is `frontend/src/assets/cupid.svg` (his arrow: `arrow.svg`).
 - Notifications: [phase 7, web push].
