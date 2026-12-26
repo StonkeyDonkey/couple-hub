@@ -4,8 +4,8 @@ A private, pink, free web app for two people: Faris and Menna ("Manmony"). Both 
 It is a shared space for little notes and memories, plus her personal tools: budget, reading
 tracker, TV tracker and to-do list. Faris can see everything; she asked for this.
 
-Name: **Cupid** (called Our Hub until 26 Dec 2026; the web address, Google Sheet, Drive folder and her
-bank Shortcut keep the old name). Her name, both avatars and the start date of the
+Name: **Cupid** (called Our Hub until 26 Dec 2026; the web address still says `couple-hub`, and the names
+the app saves its data under on the phones still say `ourhub`). Her name, both avatars and the start date of the
 relationship are set in the Config sheet, never hard-coded.
 
 ---
@@ -155,7 +155,8 @@ carries the token. The bank-SMS endpoint uses its own `SMS_TOKEN`.
 ## 5. Bank SMS pipeline
 
 1. On her iPhone, a Shortcuts **Message** automation fires on any SMS containing `للمزيد`
-   (every NBE transaction SMS has it) and runs immediately. Setup: `docs/SHORTCUT_SETUP.md`.
+   (every NBE transaction SMS has it) and runs immediately. Setup: `docs/SHORTCUT_SETUP.md`
+   (a ready-made shortcut shared by link).
 2. It POSTs `{ action: "sms", token: SMS_TOKEN, text, receivedAt }` to the Apps Script URL.
 3. `doPost` → `parseNbeSms(text, receivedAt)`:
    - `ok: false` → append to **Unparsed** tab (Faris checks these; send them to Claude to

@@ -1,5 +1,5 @@
 /**
- * NBE (BanK-AlAhly) SMS parser for the couple hub app.
+ * NBE (BanK-AlAhly) SMS parser for the Cupid app.
  *
  * Turns one Arabic bank SMS into a transaction object.
  * Runs unchanged in Google Apps Script (V8 runtime) and in Node (for tests).

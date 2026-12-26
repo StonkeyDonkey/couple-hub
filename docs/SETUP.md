@@ -3,18 +3,18 @@
 ## Where things live
 - Code: https://github.com/StonkeyDonkey/couple-hub (public — no secrets in it)
 - App: https://stonkeydonkey.github.io/couple-hub/
-- Apps Script project "Our Hub API":
+- Apps Script project "Cupid API":
   https://script.google.com/d/1jQvnQ_GM3QoW1xDevHmYbuFLxpeOySwK-iD2VC5vONqkPHMj0xSQCMwT/edit
 - Web app deployment id (never change it — the app and her Shortcut use this URL):
   `AKfycbyJCGsI1XsYtslB_WWYgPbjoNvYQZLykEUzIqu-fGgp_caxrNKga_PpXP4SGfl54w_B_A`
-- Data: the Google Sheet "Our Hub data" and the Drive folder "Our Hub photos" in Faris's Drive
-  (both made by `setup()`).
+- Data: the Google Sheet "Cupid data" and the folder "Cupid photos", with the script itself, all in the
+  one folder **Cupid Root** in Faris's Drive. The app finds them by id, so they can be moved or renamed.
 
 ## One-time server setup (done once in the Apps Script editor)
 1. Open the Apps Script project link above.
 2. Pick `Code.js`, choose **setup** in the function menu at the top, click **Run**.
 3. Google asks for permission: **Review permissions** → choose your account →
-   **Advanced** → **Go to Our Hub API (unsafe)** → **Allow**. (It says "unsafe" only because
+   **Advanced** → **Go to Cupid API (unsafe)** → **Allow**. (It says "unsafe" only because
    the script is yours and not reviewed by Google.)
 4. The log at the bottom says "Setup done" with the Sheet link.
 5. Click the ⚙️ **Project Settings** on the left → **Script Properties** → **Add script property**:

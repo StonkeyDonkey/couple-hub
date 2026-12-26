@@ -310,7 +310,7 @@ function remindToRead_(today) {
 // ---------- Read and Watch ----------
 
 function fetchJson_(url) {
-  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'User-Agent': 'OurHub/1.0 (private app)' } });
+  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'User-Agent': 'private-app/1.0' } });
   if (res.getResponseCode() !== 200) throw apiError_('lookup_failed');
   return JSON.parse(res.getContentText());
 }
@@ -742,7 +742,7 @@ function setup() {
   if (sheetId) {
     ss = SpreadsheetApp.openById(sheetId);
   } else {
-    ss = SpreadsheetApp.create('Our Hub data');
+    ss = SpreadsheetApp.create('Cupid data');
     props.setProperty('SHEET_ID', ss.getId());
   }
   ss.setSpreadsheetTimeZone(TZ);
@@ -764,7 +764,7 @@ function setup() {
 
   var folderId = props.getProperty('PHOTOS_FOLDER_ID');
   if (!folderId) {
-    folderId = DriveApp.createFolder('Our Hub photos').getId();
+    folderId = DriveApp.createFolder('Cupid photos').getId();
     props.setProperty('PHOTOS_FOLDER_ID', folderId);
   }
   if (!props.getProperty('SMS_TOKEN')) {

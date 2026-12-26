@@ -1,8 +1,8 @@
 {
-  "name": "our-hub",
+  "name": "cupid",
   "private": true,
   "version": "0.1.0",
-  "description": "Private couple hub: notes, memories, budget with bank SMS, reading and TV trackers, to-do",
+  "description": "Cupid, a private app for two: notes, memories, budget with bank SMS, reading and TV trackers, to-do",
   "scripts": {
     "test": "node backend/tests/webpush.test.js && node backend/tests/nbeSmsParser.test.js && node backend/tests/core.test.js && node backend/tests/router.test.js && node frontend/src/money.test.ts && node frontend/src/reading.test.ts && node frontend/src/streaks.test.ts && node frontend/src/queue.test.ts && node frontend/src/dates.test.ts",
     "build:webpush": "esbuild backend/webpush/src.mjs --bundle --format=iife --global-name=WebPush --target=es2020 --charset=ascii --banner:js=\"// GENERATED from webpush/src.mjs by npm run build:webpush. Do not edit.\" --outfile=backend/webPushLib.js"
