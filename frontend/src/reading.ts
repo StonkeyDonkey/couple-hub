@@ -1,4 +1,4 @@
-import type { Book, Episode, ReadingSession } from './types'
+import type { Book, Episode, ReadingSession, ShowStatus } from './types'
 
 /** Days between two YYYY-MM-DD dates. */
 function dayDiff(a: string, b: string): number {
@@ -36,7 +36,12 @@ export function afterSession(book: Book, toPage: number | null, today: string): 
   return Object.keys(patch).length ? patch : null
 }
 
-// ---------- TV ----------
+// ---------- TV and movies ----------
+
+/** The lists a movie or a series can be in; a new one starts in the first. */
+export function statusesFor(movie: boolean): ShowStatus[] {
+  return movie ? ['want', 'finished'] : ['watching', 'paused', 'finished', 'dropped']
+}
 
 export function liveEpisodes(episodes: Episode[], showId: string): Episode[] {
   return episodes.filter((e) => !e.deleted && e.showId === showId).sort((a, b) => a.season - b.season || a.number - b.number)

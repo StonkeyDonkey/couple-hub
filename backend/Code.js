@@ -57,6 +57,7 @@ function route_(req) {
     case 'balanceCheck': return balanceCheck_(user, req.actualBalance);
     case 'searchBooks': return searchBooks_(req.q);
     case 'searchShows': return searchShows_(req.q);
+    case 'searchMovies': return searchMovies_(req.q);
     case 'importShow': return importShow_(user, req.tvmazeId);
     case 'openLetter': return openLetter_(user, req.id);
     case 'notify': return notify_(user, req.kind || 'heart', req.text);
@@ -326,6 +327,13 @@ function searchBooks_(q) {
 
 function searchShows_(q) {
   return parseTvmazeSearch(fetchJson_('https://api.tvmaze.com/search/shows?q=' + searchQuery_(q)));
+}
+
+/** Only pages with a film info box; Arabic titles work too, because the articles mention them. */
+function searchMovies_(q) {
+  return parseWikipediaFilms(fetchJson_('https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=12' +
+    '&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=330&pilicense=any&gsrsearch=' +
+    encodeURIComponent('hastemplate:"Infobox film" ') + searchQuery_(q)));
 }
 
 /** Pulls in a show and all its episodes once (again later = only the new episodes). */

@@ -70,7 +70,7 @@ missing yourself. Check first, install only what's missing, and tell him in one 
   small reads; cache the Sheet and header maps per request.
 - Deployment settings: execute as the owner, access "Anyone" (the token check is the security).
 - The Shortcut sends `Content-Type: application/json`; read it from `e.postData.contents`.
-- External APIs (TVmaze, Open Library) are called from Apps Script with `UrlFetchApp`.
+- External APIs (TVmaze, Open Library, Wikipedia for movies) are called from Apps Script with `UrlFetchApp`.
 - Notifications are standard web push, sent by the server (`sendPush_` in `Code.js`) to each
   phone's subscription; there is no ntfy any more (it blocks web apps since 17 Dec 2026). Keys and
   subscriptions are Script Properties `PUSH_KEYS` (never change it: every phone would have to turn

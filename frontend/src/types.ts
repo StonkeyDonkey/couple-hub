@@ -56,8 +56,8 @@ export type Book = Base & {
 }
 export type ReadingSession = Base & { bookId: string; date: string; minutes: number; fromPage: number | null; toPage: number | null; note: string }
 export type BookNote = Base & { bookId: string; page: number | null; kind: 'quote' | 'note'; text: string }
-export type ShowStatus = 'watching' | 'paused' | 'finished' | 'dropped'
-export type Show = Base & { tvmazeId: number | null; title: string; posterUrl: string; status: ShowStatus; rating: number | null }
+export type ShowStatus = 'watching' | 'paused' | 'finished' | 'dropped' | 'want' // 'want' is for movies only
+export type Show = Base & { tvmazeId: number | null; title: string; posterUrl: string; status: ShowStatus; rating: number | null; kind?: '' | 'movie' }
 export type Episode = Base & { showId: string; season: number; number: number; title: string; airdate: string; watchedAt: string }
 export type Reflection = Base & {
   showId: string; scope: 'episode' | 'season' | 'show'; season: number | null; number: number | null

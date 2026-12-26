@@ -88,6 +88,7 @@ export function authed(token: string) {
     balanceCheck: (actualBalance: number) => call<unknown>('balanceCheck', { actualBalance }, token),
     searchBooks: (q: string) => call<BookHit[]>('searchBooks', { q }, token),
     searchShows: (q: string) => call<ShowHit[]>('searchShows', { q }, token),
+    searchMovies: (q: string) => call<MovieHit[]>('searchMovies', { q }, token),
     notify: (kind: LoveKind = 'heart', text?: string) => call<PushResult>('notify', { kind, text }, token),
     notifySettings: () => call<{ key: string; partnerOn: boolean }>('notifySettings', {}, token),
     pushSubscribe: (sub: PushSubscriptionJSON, device: string) => call<null>('pushSubscribe', { sub, device }, token),
@@ -105,3 +106,4 @@ export function newId(): string {
 
 export type BookHit = { key: string; title: string; author: string; coverUrl: string; totalPages: number | null; year: number | null }
 export type ShowHit = { tvmazeId: number; title: string; posterUrl: string; year: number | null; network: string }
+export type MovieHit = { title: string; posterUrl: string; about: string }

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useStore } from '../../store'
 import { newId } from '../../api'
 import { todayCairo } from '../../dates'
-import { liveEpisodes, nextEpisode, seasons } from '../../reading'
+import { liveEpisodes, nextEpisode, seasons, statusesFor } from '../../reading'
 import { t } from '../../strings'
-import type { Episode, Reflection, Show, ShowStatus } from '../../types'
+import type { Episode, Reflection, Show } from '../../types'
 import Sheet from '../Sheet'
 import Cover from '../Cover'
 import Stars from '../Stars'
@@ -35,13 +35,16 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
   const reflections = Object.values(data.Reflections).filter((r) => !r.deleted && r.showId === show.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const watched = eps.filter((e) => e.watchedAt).length
+  const movie = show.kind === 'movie'
+  const statusNames = movie ? t.watch.movieStatuses : t.watch.statuses
+  const whole = movie ? t.watch.wholeMovie : t.watch.scope.show
 
   return (
     <Sheet title={show.title} onClose={onClose}>
       <div className="book-head">
-        <Cover url={show.posterUrl} kind="tv" big />
+        <Cover url={show.posterUrl} kind={movie ? 'film' : 'tv'} big />
         <div className="grow">
-          <div className="muted small">{t.watch.statuses[show.status]}{eps.length ? ` · ${watched}/${eps.length}` : ''}</div>
+          <div className="muted small">{statusNames[show.status]}{eps.length ? ` · ${watched}/${eps.length}` : ''}</div>
           {eps.length > 0 && <div className="progress"><div className="progress-fill" style={{ width: `${Math.round((watched / eps.length) * 100)}%` }} /></div>}
           {canEdit ? <Stars value={show.rating} onChange={(v) => save('Shows', { id: show.id, rating: v })} /> : <Stars value={show.rating} />}
           {next && <div className="small strong">{t.watch.next(next.season, next.number)}{next.title ? ` · ${next.title}` : ''}</div>}
@@ -55,8 +58,8 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
         <>
           <div className="label">{t.watch.status}</div>
           <div className="seg">
-            {(['watching', 'paused', 'finished', 'dropped'] as ShowStatus[]).map((s) => (
-              <button key={s} className={show.status === s ? 'seg-btn active' : 'seg-btn'} onClick={() => save('Shows', { id: show.id, status: s })}>{t.watch.statuses[s]}</button>
+            {statusesFor(movie).map((s) => (
+              <button key={s} className={show.status === s ? 'seg-btn active' : 'seg-btn'} onClick={() => save('Shows', { id: show.id, status: s })}>{statusNames[s]}</button>
             ))}
           </div>
         </>
@@ -97,12 +100,12 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
       ))}
 
       <h3 className="label">{t.watch.reflections}</h3>
-      {canEdit && <button className="secondary-button wide" onClick={() => onReflect({ scope: 'show', season: null, number: null })}>{t.watch.reflect} · {t.watch.scope.show}</button>}
+      {canEdit && <button className="secondary-button wide" onClick={() => onReflect({ scope: 'show', season: null, number: null })}>{t.watch.reflect} · {whole}</button>}
       {reflections.length === 0 && <p className="muted small">{t.watch.noReflections}</p>}
       {reflections.map((r) => (
         <article key={r.id} className="card reflection">
           <div className="row tight">
-            <strong className="grow">{r.emoji} {r.scope === 'show' ? t.watch.scope.show : r.scope === 'season' ? t.watch.season(r.season!) : t.watch.episodeLabel(r.season!, r.number!)}</strong>
+            <strong className="grow">{r.emoji} {r.scope === 'show' ? whole : r.scope === 'season' ? t.watch.season(r.season!) : t.watch.episodeLabel(r.season!, r.number!)}</strong>
             <Stars value={r.rating} />
           </div>
           {r.text && <p className="reflection-text" dir="auto">{r.text}</p>}
@@ -117,7 +120,7 @@ function ShowView({ show, canEdit, onClose, onReflect }: { show: Show; canEdit: 
 
       {canEdit && (
         <div className="center">
-          <button className="danger-button" onClick={() => { if (confirm(t.watch.deleteShow)) { remove('Shows', show.id); onClose() } }}>{t.delete}</button>
+          <button className="danger-button" onClick={() => { if (confirm(movie ? t.watch.deleteMovie : t.watch.deleteShow)) { remove('Shows', show.id); onClose() } }}>{t.delete}</button>
         </div>
       )}
     </Sheet>

@@ -394,6 +394,24 @@ check('TVmaze results (http posters become https)', () => {
   assert.strictEqual(shows[1].network, 'Streamy');
 });
 
+check('Wikipedia films: best match first, clean title and poster, no list pages', () => {
+  assert.deepStrictEqual(core.parseWikipediaFilms(RW.wikipediaFilms), [
+    { title: 'Paper Moons', posterUrl: 'https://upload.wikimedia.org/wikipedia/en/1/11/Paper_Moons_%28film%29.jpg', about: '2019 film by Nadia Samir' },
+    { title: 'Paper Moons Rising', posterUrl: '', about: '2023 film' }
+  ]);
+  assert.deepStrictEqual(core.parseWikipediaFilms({ batchcomplete: '' }), []); // what it sends when nothing matches
+});
+
+check('movies: to watch or watched only; series keep their own statuses', () => {
+  const m = core.buildUpsert('her', 'Shows', null, { kind: 'movie', title: 'Paper Moons', status: 'want' });
+  assert.strictEqual(m.kind, 'movie');
+  const seen = core.buildUpsert('her', 'Shows', m, { status: 'finished', rating: 5 });
+  assert.strictEqual(seen.kind, 'movie');
+  assert.throws(() => core.buildUpsert('her', 'Shows', m, { status: 'paused' }), /bad_input/);
+  assert.throws(() => core.buildUpsert('her', 'Shows', null, { title: 'A series', status: 'want' }), /bad_input/);
+  assert.strictEqual(core.buildUpsert('her', 'Shows', null, { title: 'A series', status: 'paused' }).kind, '');
+});
+
 check('show import: episodes once, specials skipped, re-import adds only new ones', () => {
   let n = 0; const id = () => 'x' + (++n);
   const first = core.planShowImport(RW.tvmazeShow, null, [], id);

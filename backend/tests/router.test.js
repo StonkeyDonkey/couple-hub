@@ -251,6 +251,23 @@ check('Watch: search, import a show with episodes, tick, reflect', () => {
   assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Told you!' }).data.comments.length, 1);
 });
 
+check('Watch: search a movie, save it, rate it, reflect', () => {
+  const shows = gs._sheets.Shows._rows();
+  shows.forEach(r => r.splice(shows[0].indexOf('kind'), 1)); // the live Sheet was made before movies
+  const hit = post({ action: 'searchMovies', token: her, q: 'paper moons' }).data[0];
+  assert.ok(gs._fetched.at(-1).endsWith('%20paper%20moons'));
+  const row = { id: 'movie12345', kind: 'movie', title: hit.title, posterUrl: hit.posterUrl, status: 'want' };
+  assert.strictEqual(post({ action: 'upsert', token: faris, table: 'Shows', row }).error, 'forbidden');
+  assert.ok(post({ action: 'upsert', token: her, table: 'Shows', row }).ok);
+  assert.ok(post({ action: 'upsert', token: her, table: 'Shows', row: { id: 'movie12345', status: 'finished', rating: 4 } }).ok);
+  const refl = post({ action: 'upsert', token: her, table: 'Reflections', row: { showId: 'movie12345', scope: 'show', text: 'Cried twice', rating: 4 } }).data;
+  assert.strictEqual(post({ action: 'comment', token: faris, table: 'Reflections', id: refl.id, text: 'Only twice?' }).data.comments.length, 1);
+  const saved = post({ action: 'sync', token: faris, since: '' }).data.rows.Shows;
+  const movie = saved.find(s => s.id === 'movie12345');
+  assert.deepStrictEqual([movie.kind, movie.status, movie.rating, movie.title], ['movie', 'finished', 4, 'Paper Moons']);
+  assert.ok(saved.some(s => s.tvmazeId === 9001 && !s.kind)); // the series from before is untouched
+});
+
 check('countdowns: both add, a bad date is refused', () => {
   const d = post({ action: 'upsert', token: faris, table: 'Dates', row: { id: 'dateTrip01', title: 'Trip to Dahab', date: '2027-03-01', emoji: '🏖️', repeatsYearly: false, kind: 'weird' } });
   assert.ok(d.ok, JSON.stringify(d));

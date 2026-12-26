@@ -1,4 +1,4 @@
-// Made-up answers in the shape Open Library and TVmaze really return.
+// Made-up answers in the shape Open Library, TVmaze and Wikipedia really return.
 module.exports = {
   openLibrary: {
     numFound: 2,
@@ -23,4 +23,11 @@ module.exports = {
       { season: 2, number: 2, name: 'Old Friends', airdate: '' },
     ] },
   },
+  // Wikipedia sends the pages in id order; index is the search rank.
+  wikipediaFilms: { query: { pages: {
+    11: { pageid: 11, title: 'List of Paper Moons films', index: 3 },
+    12: { pageid: 12, title: 'Paper Moons Rising', index: 2, description: '2023 film' },
+    13: { pageid: 13, title: 'Paper Moons (2019 Egyptian film)', index: 1, description: '2019 film by Nadia Samir',
+      thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/en/1/11/Paper_Moons_%28film%29.jpg?utm_source=en.wikipedia.org', width: 220, height: 326 } },
+  } } },
 };

@@ -68,7 +68,7 @@ function createContext() {
     CacheService: { getScriptCache: () => ({
       get: (k) => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; },
     }) },
-    // Open Library / TVmaze: answered from made-up fixtures, so tests and the mock server work offline.
+    // Open Library / TVmaze / Wikipedia: answered from made-up fixtures, so tests and the mock server work offline.
     UrlFetchApp: {
       fetch(url, opts) {
         if (url.startsWith('https://web.push.apple.com/')) {
@@ -79,7 +79,8 @@ function createContext() {
         const fx = require('./fixtures/readWatch.js');
         const body = url.includes('openlibrary.org/search') ? fx.openLibrary
           : url.includes('tvmaze.com/search/shows') ? fx.tvmazeSearch
-          : url.includes('tvmaze.com/shows/9001') ? fx.tvmazeShow : null;
+          : url.includes('tvmaze.com/shows/9001') ? fx.tvmazeShow
+          : url.includes('en.wikipedia.org/w/api.php') ? fx.wikipediaFilms : null;
         ctx._fetched = (ctx._fetched || []).concat(url);
         return { getResponseCode: () => (body ? 200 : 404), getContentText: () => JSON.stringify(body) };
       },

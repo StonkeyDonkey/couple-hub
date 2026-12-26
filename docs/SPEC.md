@@ -40,6 +40,7 @@ Google Sheet         Drive folder            Apple web push (notifications)
 | Photos | A private Drive folder; served through the API, cached on the phone | 15 GB free; photos never get a public link |
 | Book data | Open Library search API (no key) | Free covers, authors and page counts |
 | TV data | TVmaze API (no key) — called from Apps Script with `UrlFetchApp` | Free show search, seasons and episode lists |
+| Movie data | English Wikipedia search API (no key), film pages only | Free titles, posters and a one-line description; Arabic titles are found too |
 | Notifications | Web push straight from the app (phase 7) | Free, no extra app. Replaced ntfy.sh on 17 Dec 2026, when it began blocking web apps |
 
 **No live updates.** The app polls `sync` every 30 s while visible and on resume; changes are
@@ -138,12 +139,14 @@ carries the token. The bank-SMS endpoint uses its own `SMS_TOKEN`.
   add to it nor break it. On those evenings she gets a reminder if she hasn't read yet.
 - Notes and quotes per book (page number optional). Reflection when she finishes a book.
 
-### 4.8 TV tracker
+### 4.8 TV and movie tracker
 - Add a show by searching TVmaze; seasons and episodes are pulled in once and stored.
 - Tick episodes as watched (tap "Next episode" from Home). Progress per season.
 - **Reflections** at three levels: episode, season, whole show — text + rating + optional
   mood emoji. Faris can react and comment.
 - Status: Watching, Paused, Finished, Dropped.
+- **Movies** have their own side of the Watch tab: search Wikipedia or add by hand, two lists (To watch,
+  Watched), a star rating, and reflections on the whole movie that Faris can react to and comment on.
 
 ### 4.9 To-do
 - Tasks with optional due date, priority (low/normal/high) and list (e.g. Personal, Study,
@@ -189,7 +192,7 @@ Every row has `id` (short random string), `createdAt`, `updatedAt` (ISO, Cairo t
 | Books | title, author, coverUrl, totalPages, currentPage, shelf, startedAt, finishedAt, rating, reflection, reactions, comments |
 | ReadingSessions | bookId, date, minutes, fromPage, toPage, note |
 | BookNotes | bookId, page, kind (quote/note), text |
-| Shows | tvmazeId, title, posterUrl, status, rating |
+| Shows | tvmazeId, title, posterUrl, status, rating, kind (empty = series, `movie`; a movie's status is want/finished) |
 | Episodes | showId, season, number, title, airdate, watchedAt |
 | Reflections | showId, scope (episode/season/show), season, number, text, rating, emoji, reactions, comments |
 | Todos | text, list, due, priority, done, doneAt |
@@ -207,7 +210,7 @@ Request body (sent as `Content-Type: text/plain` to avoid a CORS preflight):
 - `uploadPhoto {base64, mime}` → `{photoId}`; `photo {photoId}` → base64 (cached client-side)
 - `openLetter {id}`, `react {table, id, emoji}`, `comment {table, id, text}`
 - `splitCash {transactionId, parts:[{categoryId, amount, note}]}`
-- `searchBooks {q}`, `searchShows {q}`, `importShow {tvmazeId}`
+- `searchBooks {q}`, `searchShows {q}`, `importShow {tvmazeId}`, `searchMovies {q}`
 - `pasteSms {text}` (her token) and `sms {text, receivedAt}` (SMS_TOKEN)
 - `notify {to, kind, message}` (thinking-of-you button)
 

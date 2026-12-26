@@ -33,7 +33,7 @@ var TABLES = {
     'finishedAt', 'rating', 'reflection', 'reactions', 'comments'],
   ReadingSessions: ['bookId', 'date', 'minutes', 'fromPage', 'toPage', 'note'],
   BookNotes: ['bookId', 'page', 'kind', 'text'],
-  Shows: ['tvmazeId', 'title', 'posterUrl', 'status', 'rating'],
+  Shows: ['tvmazeId', 'title', 'posterUrl', 'status', 'rating', 'kind'],
   Episodes: ['showId', 'season', 'number', 'title', 'airdate', 'watchedAt'],
   Reflections: ['showId', 'scope', 'season', 'number', 'text', 'rating', 'emoji', 'reactions', 'comments'],
   Todos: ['text', 'list', 'due', 'priority', 'done', 'doneAt']
@@ -528,7 +528,7 @@ var WRITABLE = {
   ReadingSessions: ['bookId', 'date', 'minutes', 'fromPage', 'toPage', 'note'],
   BookNotes: ['bookId', 'page', 'kind', 'text'],
   // tvmazeId is set only by importShow; a show added by hand has none.
-  Shows: ['title', 'posterUrl', 'status', 'rating'],
+  Shows: ['title', 'posterUrl', 'status', 'rating', 'kind'],
   // Episodes come from importShow; the app only ticks them.
   Episodes: ['watchedAt'],
   Reflections: ['showId', 'scope', 'season', 'number', 'text', 'rating', 'emoji']
@@ -542,6 +542,7 @@ var PARENT_OF = {
 var DATE_KINDS = ['anniversary', 'countdown', 'birthday'];
 var UNLOCK_TYPES = ['date', 'anytime'];
 var SHOW_STATUSES = ['watching', 'paused', 'finished', 'dropped'];
+var MOVIE_STATUSES = ['want', 'finished'];
 var REFLECTION_SCOPES = ['episode', 'season', 'show'];
 var OWNER_FIELD = { Notes: 'author', Moods: 'user', Arrows: 'user', Letters: 'author' };
 var MOODS = ['happy', 'loved', 'excited', 'tired', 'stressed', 'sad', 'sick'];
@@ -657,7 +658,8 @@ function validateReadWatch(table, row) {
     row.title = String(row.title || '').trim().slice(0, 200);
     if (!row.title) throw apiErr('bad_input');
     row.posterUrl = httpsUrl(row.posterUrl);
-    if (SHOW_STATUSES.indexOf(row.status) < 0) throw apiErr('bad_input');
+    row.kind = row.kind === 'movie' ? 'movie' : ''; // empty = a series
+    if ((row.kind ? MOVIE_STATUSES : SHOW_STATUSES).indexOf(row.status) < 0) throw apiErr('bad_input');
     row.rating = toRating(row.rating);
   } else if (table === 'Episodes') {
     if (row.watchedAt && !/^\d{4}-\d{2}-\d{2}T/.test(String(row.watchedAt))) throw apiErr('bad_input');
@@ -675,7 +677,7 @@ function validateReadWatch(table, row) {
   }
 }
 
-// ---------- Open Library and TVmaze ----------
+// ---------- Open Library, TVmaze and Wikipedia ----------
 
 /** Open Library search.json -> a short list of books. */
 function parseOpenLibrary(json) {
@@ -705,6 +707,22 @@ function parseTvmazeSearch(json) {
       network: (s.network && s.network.name) || (s.webChannel && s.webChannel.name) || ''
     };
   }).filter(function (s) { return s.tvmazeId && s.title; });
+}
+
+/** Wikipedia film search -> a short list of movies, best match first. */
+function parseWikipediaFilms(json) {
+  var pages = (json && json.query && json.query.pages) || {};
+  return Object.keys(pages).map(function (k) { return pages[k]; })
+    .filter(function (p) { return p.title && !/^List of /.test(p.title); })
+    .sort(function (a, b) { return a.index - b.index; })
+    .map(function (p) {
+      var poster = String((p.thumbnail && p.thumbnail.source) || '').split('?')[0];
+      return {
+        title: p.title.replace(/ \([^)]*film\)$/, '').slice(0, 200), // "Wicked (2024 film)" -> "Wicked"
+        posterUrl: poster.length <= 500 ? poster : '', // longer ones are refused when saving
+        about: String(p.description || '').slice(0, 200)
+      };
+    });
 }
 
 /**
@@ -852,6 +870,6 @@ if (typeof module !== 'undefined') {
     planSmsIngest: planSmsIngest, applyReview: applyReview, ruleFor: ruleFor, findRule: findRule,
     planSplit: planSplit, cashRemaining: cashRemaining, planBalanceCheck: planBalanceCheck,
     lastBalanceRow: lastBalanceRow, parseReceivedAt: parseReceivedAt, normKey: normKey,
-    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, readingReminderDay: readingReminderDay, LOVE_KINDS: LOVE_KINDS, cleanLoveText: cleanLoveText, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, planShowImport: planShowImport
+    PARENT_OF: PARENT_OF, startDayOf: startDayOf, buildNotification: buildNotification, readingReminderDay: readingReminderDay, LOVE_KINDS: LOVE_KINDS, cleanLoveText: cleanLoveText, partnerOfUser: partnerOfUser, letterForUser: letterForUser, planOpenLetter: planOpenLetter, parseOpenLibrary: parseOpenLibrary, parseTvmazeSearch: parseTvmazeSearch, parseWikipediaFilms: parseWikipediaFilms, planShowImport: planShowImport
   };
 }
